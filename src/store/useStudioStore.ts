@@ -23,6 +23,7 @@ import {
   isReflectorOwned,
   isStrobeOwned,
 } from '../utils/kitMatcher';
+import { decodeSetupFromHash } from '../utils/shareableUrl';
 
 function loadAvailableKitFromStorage(): AvailableKitState {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -204,10 +205,15 @@ interface StudioStoreState {
 }
 
 const initialKit = loadAvailableKitFromStorage();
-const initial = buildSnapshotFromPreset('classic-clamshell', initialKit);
+const sharedSetup =
+  typeof window !== 'undefined' ? decodeSetupFromHash(window.location.hash) : null;
+const initialPreset: PresetId = sharedSetup?.activePreset ?? 'classic-clamshell';
+const initial = sharedSetup
+  ? sharedSetup.snapshot
+  : buildSnapshotFromPreset(initialPreset, initialKit);
 
 export const useStudioStore = create<StudioStoreState>((set, get) => ({
-  activePreset: 'classic-clamshell',
+  activePreset: initialPreset,
   ...initial,
   availableKit: initialKit,
 

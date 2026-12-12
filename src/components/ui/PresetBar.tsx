@@ -7,6 +7,7 @@ import {
   FileJson,
   Filter,
   Image as ImageIcon,
+  Link2,
   Map,
   PanelRightClose,
   PanelRightOpen,
@@ -27,6 +28,7 @@ import {
   evaluatePresetForKit,
   isFullKit,
 } from '../../utils/kitMatcher';
+import { copyShareableSetupLink } from '../../utils/shareableUrl';
 
 interface KitCheckboxRowProps {
   label: string;
@@ -97,6 +99,7 @@ export const PresetBar: React.FC = () => {
   const getSnapshot = useStudioStore((s) => s.getSnapshot);
 
   const availableKit = useStudioStore((s) => s.availableKit);
+  const customSubject = useStudioStore((s) => s.customSubject);
   const updateAvailableKit = useStudioStore((s) => s.updateAvailableKit);
   const resetAvailableKit = useStudioStore((s) => s.resetAvailableKit);
   const myKitOnlyFilter = useStudioStore((s) => s.myKitOnlyFilter);
@@ -105,8 +108,34 @@ export const PresetBar: React.FC = () => {
   const setMyKitDrawerOpen = useStudioStore((s) => s.setMyKitDrawerOpen);
 
   const [exportOpen, setExportOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareGlbNotice, setShareGlbNotice] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const kitMenuRef = useRef<HTMLDivElement>(null);
+  const shareTimerRef = useRef<number | null>(null);
+  const glbNoticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+      if (glbNoticeTimerRef.current) window.clearTimeout(glbNoticeTimerRef.current);
+    };
+  }, []);
+
+  const handleShareLink = async () => {
+    await copyShareableSetupLink(activePreset, getSnapshot());
+    setShareCopied(true);
+    if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = window.setTimeout(() => setShareCopied(false), 2400);
+
+    if (customSubject.url) {
+      setShareGlbNotice(true);
+      if (glbNoticeTimerRef.current) window.clearTimeout(glbNoticeTimerRef.current);
+      glbNoticeTimerRef.current = window.setTimeout(() => setShareGlbNotice(false), 4500);
+    } else {
+      setShareGlbNotice(false);
+    }
+  };
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -560,6 +589,44 @@ export const PresetBar: React.FC = () => {
           <RotateCcw className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Reset</span>
         </button>
+
+        {/* Shareable Setup Link Button */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={handleShareLink}
+            data-testid="share-link-btn"
+            title="Copy shareable link encoding current lighting, pose & camera setup"
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+              shareCopied
+                ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+                : 'border-sky-500/45 bg-sky-500/12 text-sky-200 hover:bg-sky-500/22'
+            }`}
+          >
+            {shareCopied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                <span>Copied!</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5" />
+                <span>Share Link</span>
+              </>
+            )}
+          </button>
+
+          {shareGlbNotice && (
+            <div
+              data-testid="share-glb-notice"
+              className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-sky-500/40 bg-[#111722] px-2.5 py-2 text-[10.5px] leading-snug text-sky-100 shadow-2xl"
+            >
+              Shared links preserve all lighting, camera &amp; pose settings using the built-in
+              subject (local <span className="font-mono text-sky-300">.glb</span> models stay on
+              your device).
+            </div>
+          )}
+        </div>
 
         {/* Export Setup Card Dropdown */}
         <div className="relative" ref={exportMenuRef}>

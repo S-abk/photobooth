@@ -2,8 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  // Relative base works out of the box on GitHub Pages subpaths, Vercel, Netlify, and Cloudflare Pages
-  base: process.env.VITE_BASE_PATH || './',
+  // Use /photobooth/ on GitHub Actions / Pages builds so static assets never 404;
+  // override via VITE_BASE_PATH for custom domains or root deployments.
+  base: process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS ? '/photobooth/' : '/'),
   plugins: [react()],
   server: {
     host: '127.0.0.1',

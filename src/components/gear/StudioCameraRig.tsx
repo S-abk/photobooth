@@ -44,7 +44,13 @@ export const StudioCameraRig: React.FC = () => {
   });
 
   const lensLength =
-    cameraState.focalLength === 105 ? 0.56 : cameraState.focalLength === 85 ? 0.44 : 0.3;
+    cameraState.focalLength === 105
+      ? 0.56
+      : cameraState.focalLength === 85
+        ? 0.44
+        : cameraState.focalLength === 50
+          ? 0.3
+          : 0.22;
 
   const handleSelect = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();

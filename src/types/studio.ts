@@ -4,10 +4,17 @@ export type LashStyle = 'classic' | 'wispy' | 'volume';
 export type UmbrellaModifier = 'shoot-through' | 'white-bounce' | 'silver-bounce';
 export type SpeedlightAimMode = 'backdrop' | 'subject-rim';
 export type ReflectorSurface = 'off' | 'white' | 'silver' | 'gold';
-export type FocalLengthMm = 50 | 85 | 105;
+export type FocalLengthMm = 35 | 50 | 85 | 105;
 export type CameraHeightPreset = 'low' | 'eye-level' | 'high';
-export type CameraFramingMode = 'portrait' | 'tight-eye-macro';
-export type PresetId = 'classic-clamshell' | 'sculpted-45-rim' | 'bright-high-key';
+export type CameraFramingMode = 'headshot' | 'beauty-closeup' | 'tight-eye-macro';
+export type PresetCategory = 'beauty' | 'portrait';
+export type PresetId =
+  | 'classic-clamshell'
+  | 'sculpted-45-rim'
+  | 'bright-high-key'
+  | 'rembrandt-portrait'
+  | 'loop-headshot'
+  | 'dramatic-split-rim';
 export type SelectableGearId = 'key' | 'speedlight' | 'reflector' | 'camera' | null;
 export type GizmoMode = 'translate' | 'rotate';
 export type SidebarTab = 'key' | 'speedlight' | 'reflector' | 'subject' | 'backdrop';
@@ -47,6 +54,14 @@ export interface SubjectState {
   eyelidClosure: number; // 0 (open) to 75 (% relaxed lowered lid for lash mapping)
 }
 
+export interface CustomSubjectState {
+  url: string | null;
+  fileName: string | null;
+  error: string | null;
+  scale: number; // 0.5 - 2.0
+  heightOffset: number; // -0.5 to +0.5 ft
+}
+
 export interface CameraState {
   focalLength: FocalLengthMm;
   heightPreset: CameraHeightPreset;
@@ -64,8 +79,9 @@ export interface StudioRigSnapshot {
   camera: CameraState;
 }
 
-export interface LashPresetDefinition {
+export interface StudioPresetDefinition {
   id: PresetId;
+  category: PresetCategory;
   name: string;
   shortName: string;
   tagline: string;

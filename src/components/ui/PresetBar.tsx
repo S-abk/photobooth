@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Camera,
   Cone,
   Download,
   FileJson,
@@ -11,8 +10,13 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { LASH_PRESETS, PRESET_ORDER } from '../../data/presets';
+import {
+  BEAUTY_PRESET_ORDER,
+  PORTRAIT_PRESET_ORDER,
+  STUDIO_PRESETS,
+} from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
+import type { PresetId } from '../../types/studio';
 import { exportSetupCardPng, exportSetupJson } from '../../utils/exportSetupCard';
 
 export const PresetBar: React.FC = () => {
@@ -40,49 +44,65 @@ export const PresetBar: React.FC = () => {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const renderPresetButton = (id: PresetId) => {
+    const p = STUDIO_PRESETS[id];
+    const isActive = activePreset === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => applyPreset(id)}
+        data-testid={`preset-${id}`}
+        title={`${p.name} — ${p.description}`}
+        className={`rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap transition ${
+          isActive
+            ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100 shadow-[0_0_12px_rgba(228,179,99,0.16)]'
+            : 'border-transparent bg-transparent text-zinc-300 hover:border-studio-border hover:bg-studio-surface hover:text-zinc-100'
+        }`}
+      >
+        {p.shortName}
+      </button>
+    );
+  };
+
   return (
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border bg-studio-panel px-3 py-2">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border bg-studio-panel px-3 py-1.5">
       {/* Brand Title */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-studio-accent/40 bg-gradient-to-br from-amber-500/20 to-amber-900/10 text-studio-accent">
-          <Sparkles className="h-4 w-4" />
+      <div className="flex items-center gap-2">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-studio-accent/40 bg-gradient-to-br from-amber-500/20 to-amber-900/10 text-studio-accent">
+          <Sparkles className="h-3.5 w-3.5" />
         </div>
         <div className="leading-tight">
-          <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
+          <h1 className="text-xs font-semibold tracking-tight text-zinc-100 sm:text-sm">
             LumiLash Studio
           </h1>
           <p className="text-[10px] text-studio-muted">
-            3D Lash Beauty Lighting Simulator
+            Portrait &amp; Beauty Lighting Simulator
           </p>
         </div>
       </div>
 
-      {/* 3 One-Click Lash Shoot Presets */}
+      {/* Grouped Presets: Beauty / Lash + Portrait */}
       <nav
-        className="flex flex-wrap items-center gap-1.5"
-        aria-label="Lash Shoot Presets"
+        className="flex flex-wrap items-center gap-2"
+        aria-label="Studio Lighting Presets"
         data-testid="preset-bar"
       >
-        {PRESET_ORDER.map((id) => {
-          const p = LASH_PRESETS[id];
-          const isActive = activePreset === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyPreset(id)}
-              data-testid={`preset-${id}`}
-              title={p.description}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                isActive
-                  ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100 shadow-[0_0_16px_rgba(228,179,99,0.16)]'
-                  : 'border-studio-border bg-studio-bg/80 text-zinc-300 hover:border-zinc-600 hover:bg-studio-surface hover:text-zinc-100'
-              }`}
-            >
-              {p.shortName}
-            </button>
-          );
-        })}
+        <div className="flex items-center gap-1 rounded-lg border border-studio-border/90 bg-studio-bg/85 p-0.5">
+          <span className="px-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-studio-accent/90">
+            Beauty / Lash
+          </span>
+          <div className="h-3.5 w-px bg-studio-border/80" />
+          {BEAUTY_PRESET_ORDER.map(renderPresetButton)}
+        </div>
+
+        <div className="flex items-center gap-1 rounded-lg border border-studio-border/90 bg-studio-bg/85 p-0.5">
+          <span className="px-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-sky-300/90">
+            Portrait
+          </span>
+          <div className="h-3.5 w-px bg-studio-border/80" />
+          {PORTRAIT_PRESET_ORDER.map(renderPresetButton)}
+        </div>
       </nav>
 
       {/* Right Utility Actions */}
@@ -90,7 +110,7 @@ export const PresetBar: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowLightCones(!showLightCones)}
-          className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+          className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
             showLightCones
               ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
               : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
@@ -98,13 +118,13 @@ export const PresetBar: React.FC = () => {
           title="Toggle 3D Light Beam Cones"
         >
           <Cone className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">Cones</span>
+          <span className="hidden xl:inline">Cones</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowFloorplan(!showFloorplan)}
-          className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+          className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
             showFloorplan
               ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
               : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
@@ -112,18 +132,18 @@ export const PresetBar: React.FC = () => {
           title="Toggle 2D Top-Down Floorplan"
         >
           <Map className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">Floorplan</span>
+          <span className="hidden xl:inline">Floorplan</span>
         </button>
 
         <button
           type="button"
           onClick={resetPreset}
           data-testid="reset-preset-btn"
-          className="flex items-center gap-1.5 rounded-lg border border-studio-border bg-studio-bg px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-studio-surface hover:text-white"
+          className="flex items-center gap-1 rounded-lg border border-studio-border bg-studio-bg px-2 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-studio-surface hover:text-white"
           title="Reset current preset positions & settings"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Reset Preset</span>
+          <span className="hidden lg:inline">Reset</span>
         </button>
 
         {/* Export Setup Card Dropdown */}
@@ -135,7 +155,7 @@ export const PresetBar: React.FC = () => {
             className="flex items-center gap-1.5 rounded-lg border border-studio-accent/50 bg-studio-accent/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-studio-accent/25"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export Setup Card</span>
+            <span>Export Card</span>
           </button>
 
           {exportOpen && (
@@ -170,7 +190,7 @@ export const PresetBar: React.FC = () => {
                 <div>
                   <div className="font-medium">Download JSON Data</div>
                   <div className="text-[10px] text-studio-muted">
-                    Exact gear coordinates & angles
+                    Exact gear coordinates &amp; angles
                   </div>
                 </div>
               </button>
@@ -196,6 +216,3 @@ export const PresetBar: React.FC = () => {
     </header>
   );
 };
-
-// Keep icon import cleanly referenced if needed
-void Camera;

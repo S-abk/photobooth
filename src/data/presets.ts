@@ -1,12 +1,12 @@
 import type {
   BackdropPresetId,
   CameraHeightPreset,
-  LashPresetDefinition,
   PresetId,
   SkinToneId,
+  StudioPresetDefinition,
 } from '../types/studio';
 
-/** Real-world vertical eye level of the seated beauty bust (in feet) */
+/** Real-world vertical eye level of the seated beauty/portrait bust (in feet) */
 export const SUBJECT_EYE_Y = 4.5;
 export const SUBJECT_EYE_Z = 0.28;
 export const BACKDROP_Z = -4.0;
@@ -41,6 +41,9 @@ export const SKIN_TONE_PRESETS: Record<
     label: string;
     albedo: string;
     sheen: string;
+    sheenStrength: number;
+    sheenRoughness: number;
+    specularTint: string;
     lipColor: string;
     browColor: string;
     blushTint: string;
@@ -50,7 +53,10 @@ export const SKIN_TONE_PRESETS: Record<
   light: {
     label: 'Light',
     albedo: '#e8bea2',
-    sheen: '#ffdac7',
+    sheen: '#ffd5be',
+    sheenStrength: 0.42,
+    sheenRoughness: 0.64,
+    specularTint: '#fff7f0',
     lipColor: '#b96d6b',
     browColor: '#36271e',
     blushTint: '#d89082',
@@ -59,7 +65,10 @@ export const SKIN_TONE_PRESETS: Record<
   medium: {
     label: 'Medium',
     albedo: '#c78f68',
-    sheen: '#e5a983',
+    sheen: '#e8a274',
+    sheenStrength: 0.54,
+    sheenRoughness: 0.58,
+    specularTint: '#ffeedf',
     lipColor: '#9c5652',
     browColor: '#251a14',
     blushTint: '#b46f5c',
@@ -68,7 +77,10 @@ export const SKIN_TONE_PRESETS: Record<
   tan: {
     label: 'Tan',
     albedo: '#9a633e',
-    sheen: '#c48358',
+    sheen: '#cc7f4e',
+    sheenStrength: 0.62,
+    sheenRoughness: 0.54,
+    specularTint: '#ffe6d2',
     lipColor: '#7b433d',
     browColor: '#1b130f',
     blushTint: '#8a4f3b',
@@ -77,7 +89,10 @@ export const SKIN_TONE_PRESETS: Record<
   deep: {
     label: 'Deep',
     albedo: '#52301f',
-    sheen: '#865036',
+    sheen: '#9c5636',
+    sheenStrength: 0.72,
+    sheenRoughness: 0.48,
+    specularTint: '#ffdcc4',
     lipColor: '#4e2827',
     browColor: '#120d0b',
     blushTint: '#592e24',
@@ -91,11 +106,13 @@ export const CAMERA_HEIGHT_FEET: Record<CameraHeightPreset, { label: string; y: 
   high: { label: 'High', y: 4.98 },
 };
 
-export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
+export const STUDIO_PRESETS: Record<PresetId, StudioPresetDefinition> = {
+  // === BEAUTY / LASH PRESETS ===
   'classic-clamshell': {
     id: 'classic-clamshell',
+    category: 'beauty',
     name: 'Classic Clamshell Beauty',
-    shortName: '1. Classic Clamshell',
+    shortName: 'Clamshell',
     tagline: 'Symmetrical beauty key + chin bounce + soft vignette',
     description:
       'Key white-bounce umbrella 3.5 ft centered above eye level (28° down), white reflector tucked under chin at 45° up, 50mm speedlight at 25% feathering Dark Gray backdrop.',
@@ -130,7 +147,7 @@ export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
       camera: {
         focalLength: 85,
         heightPreset: 'eye-level',
-        framing: 'portrait',
+        framing: 'headshot',
         exposureEv: 0,
         showGuides: false,
       },
@@ -139,8 +156,9 @@ export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
 
   'sculpted-45-rim': {
     id: 'sculpted-45-rim',
+    category: 'beauty',
     name: 'Sculpted 45° + Rim',
-    shortName: '2. Sculpted 45° + Rim',
+    shortName: 'Sculpted 45°',
     tagline: 'Dimensional 45° key + shadow fill + tight lash rim',
     description:
       'Key umbrella 45° camera-right (3.5 ft), white reflector camera-left (2.5 ft), rear camera-left 105mm speedlight at 20% kissing cheek & lash tips, head turned 35° toward key.',
@@ -175,7 +193,7 @@ export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
       camera: {
         focalLength: 85,
         heightPreset: 'eye-level',
-        framing: 'portrait',
+        framing: 'headshot',
         exposureEv: 0,
         showGuides: false,
       },
@@ -184,8 +202,9 @@ export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
 
   'bright-high-key': {
     id: 'bright-high-key',
+    category: 'beauty',
     name: 'Bright High-Key',
-    shortName: '3. Bright High-Key',
+    shortName: 'High-Key',
     tagline: 'Clean blown-out white sweep + crisp silver chin fill',
     description:
       'Pure White backdrop blown out with 24mm wide speedlight at 90%, close centered key umbrella (3 ft near lens axis), silver reflector low under chin angled up 50°.',
@@ -220,16 +239,167 @@ export const LASH_PRESETS: Record<PresetId, LashPresetDefinition> = {
       camera: {
         focalLength: 85,
         heightPreset: 'eye-level',
-        framing: 'portrait',
+        framing: 'headshot',
         exposureEv: 0.2,
+        showGuides: false,
+      },
+    },
+  },
+
+  // === CLASSIC PORTRAIT PRESETS ===
+  'rembrandt-portrait': {
+    id: 'rembrandt-portrait',
+    category: 'portrait',
+    name: 'Rembrandt Portrait',
+    shortName: 'Rembrandt',
+    tagline: '45° high key cheek triangle + subtle shadow lift + hair rim',
+    description:
+      'Dark Gray backdrop; White Bounce umbrella 45° camera-right elevated (~38° down) sculpting the shadow-cheek triangle, white reflector back at 4.5 ft camera-left, 70mm hair/rim speedlight at 20%, head turned -15° away from key.',
+    snapshot: {
+      backdrop: 'dark-gray',
+      keyLight: {
+        power: 86,
+        position: [2.05, 6.72, 2.05], // 45 deg cam-right, elevated 3.65 ft -> ~38 deg down
+        verticalTilt: -38,
+        horizontalFeather: 0,
+        modifier: 'white-bounce',
+      },
+      speedlight: {
+        power: 20,
+        position: [-2.15, 5.5, -2.05],
+        aimMode: 'subject-rim',
+        zoomMm: 70,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'white',
+        position: [-3.95, 4.3, 2.15], // ~4.50 ft camera-left for subtle shadow lift
+        tiltAngle: 6,
+        yawAngle: 62,
+      },
+      subjectPose: {
+        headYaw: -15,
+        chinTilt: 0,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0,
+        showGuides: false,
+      },
+    },
+  },
+
+  'loop-headshot': {
+    id: 'loop-headshot',
+    category: 'portrait',
+    name: 'Loop Headshot',
+    shortName: 'Loop',
+    tagline: 'Clean 30° commercial loop shadow + warm beige glow',
+    description:
+      'Warm Beige backdrop lit by 50mm speedlight at 35%, White Bounce umbrella ~30° camera-right slightly above eye level for a clean downward nose shadow, white reflector camera-left at 3 ft, head facing camera.',
+    snapshot: {
+      backdrop: 'warm-beige',
+      keyLight: {
+        power: 80,
+        position: [1.65, 5.95, 2.86], // ~30 deg cam-right, 3.6 ft away, slightly above eye level
+        verticalTilt: -24,
+        horizontalFeather: 0,
+        modifier: 'white-bounce',
+      },
+      speedlight: {
+        power: 35,
+        position: [0, 3.85, -1.6],
+        aimMode: 'backdrop',
+        zoomMm: 50,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'white',
+        position: [-2.6, 4.35, 1.5], // 3.00 ft camera-left
+        tiltAngle: 6,
+        yawAngle: 60,
+      },
+      subjectPose: {
+        headYaw: 0,
+        chinTilt: 2,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0,
+        showGuides: false,
+      },
+    },
+  },
+
+  'dramatic-split-rim': {
+    id: 'dramatic-split-rim',
+    category: 'portrait',
+    name: 'Dramatic Split + Rim',
+    shortName: 'Split + Rim',
+    tagline: '90° silver key split contrast + 105mm snoot edge rim',
+    description:
+      'Dark Gray backdrop; Silver Bounce umbrella 90° camera-right feathered slightly back for crisp split contrast, reflector Off, rear camera-left 105mm speedlight at 30% carving the shadow-side jaw, hair, and lashes.',
+    snapshot: {
+      backdrop: 'dark-gray',
+      keyLight: {
+        power: 88,
+        position: [3.4, 4.85, 0.25], // 90 deg camera-right
+        verticalTilt: -8,
+        horizontalFeather: -14, // Feathered slightly back (-Z) for deep split separation
+        modifier: 'silver-bounce',
+      },
+      speedlight: {
+        power: 30,
+        position: [-2.1, 5.15, -2.1],
+        aimMode: 'subject-rim',
+        zoomMm: 105,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'off',
+        position: [-3.2, 4.2, 1.4],
+        tiltAngle: 0,
+        yawAngle: 60,
+      },
+      subjectPose: {
+        headYaw: 0,
+        chinTilt: 0,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0,
         showGuides: false,
       },
     },
   },
 };
 
-export const PRESET_ORDER: PresetId[] = [
+export const BEAUTY_PRESET_ORDER: PresetId[] = [
   'classic-clamshell',
   'sculpted-45-rim',
   'bright-high-key',
 ];
+
+export const PORTRAIT_PRESET_ORDER: PresetId[] = [
+  'rembrandt-portrait',
+  'loop-headshot',
+  'dramatic-split-rim',
+];
+
+export const ALL_PRESET_ORDER: PresetId[] = [...BEAUTY_PRESET_ORDER, ...PORTRAIT_PRESET_ORDER];
+
+/** Backwards-compatible alias */
+export const LASH_PRESETS = STUDIO_PRESETS;
+export const PRESET_ORDER = ALL_PRESET_ORDER;

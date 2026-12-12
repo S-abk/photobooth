@@ -31,7 +31,7 @@ export function exportSetupJson(snapshot: StudioRigSnapshot, activePreset: Prese
   const camTf = computeStudioCameraTransform(snapshot.camera);
 
   const payload = {
-    app: 'LumiLash Studio — 3D Lash Beauty Lighting Simulator',
+    app: 'LumiLash Studio — Portrait & Beauty Lighting Simulator',
     exportedAt: new Date().toISOString(),
     activePreset: LASH_PRESETS[activePreset].name,
     units: { distance: 'feet', angles: 'degrees', focalLength: 'mm' },
@@ -79,12 +79,17 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
   ctx.font = '700 28px Inter, system-ui, sans-serif';
   ctx.fillText(presetMeta.name, 44, 90);
 
+  const framingLabel =
+    snapshot.camera.framing === 'tight-eye-macro'
+      ? 'Tight Eye Macro'
+      : snapshot.camera.framing === 'beauty-closeup'
+        ? 'Beauty Close-Up'
+        : 'Headshot';
+
   ctx.fillStyle = '#8d97ab';
   ctx.font = '400 14px Inter, system-ui, sans-serif';
   ctx.fillText(
-    `${new Date().toLocaleDateString()} · ${snapshot.camera.focalLength}mm · ${
-      snapshot.camera.framing === 'tight-eye-macro' ? 'Tight Eye Macro' : 'Portrait'
-    } · ${BACKDROP_PRESETS[snapshot.backdrop].label} Backdrop`,
+    `${new Date().toLocaleDateString()} · ${snapshot.camera.focalLength}mm · ${framingLabel} · ${BACKDROP_PRESETS[snapshot.backdrop].label} Backdrop`,
     44,
     114
   );

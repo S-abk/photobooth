@@ -2,7 +2,7 @@
   "name": "lumilash-studio",
   "private": true,
   "version": "1.0.0",
-  "description": "Interactive 3D studio lighting simulator and reference tool for lash-focused beauty photography.",
+  "description": "Interactive 3D portrait and beauty studio lighting simulator with custom GLB subject support.",
   "license": "MIT",
   "repository": {
     "type": "git",

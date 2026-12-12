@@ -14,22 +14,21 @@ import type { LashStyle } from '../../types/studio';
 interface BeautyEyeProps {
   side: 'left' | 'right';
   lashStyle: LashStyle;
-  skinMaterial: THREE.MeshPhysicalMaterial;
+  eyelidMaterial: THREE.MeshPhysicalMaterial;
   corneaEnvMap: THREE.Texture | null;
 }
 
 let cachedIrisCapGeo: THREE.BufferGeometry | null = null;
 
 /**
- * Builds a convex spherical iris cap oriented toward +Z (hugging the front of the sclera
- * at r = EYE_RADIUS * 1.012 so the sclera NEVER pokes through the iris!).
- * Planar UVs map the radial iris texture cleanly from center pupil to outer limbal ring.
+ * Convex spherical iris cap oriented toward +Z (hugging the front of the sclera
+ * at r = EYE_RADIUS * 1.012 so sclera never pokes through).
  */
 function getIrisCapGeometry(): THREE.BufferGeometry {
   if (cachedIrisCapGeo) return cachedIrisCapGeo;
 
   const r = HEAD_ANATOMY.EYE_RADIUS * 1.012;
-  const maxTheta = 0.56; // Covers ~53% of eyeball radius cleanly
+  const maxTheta = 0.56;
   const radialSegs = 16;
   const angularSegs = 48;
 
@@ -38,7 +37,7 @@ function getIrisCapGeometry(): THREE.BufferGeometry {
   const indices: number[] = [];
 
   for (let ir = 0; ir <= radialSegs; ir++) {
-    const rt = ir / radialSegs; // 0 = center pupil, 1 = limbal ring edge
+    const rt = ir / radialSegs;
     const theta = rt * maxTheta;
     const sinT = Math.sin(theta);
     const cosT = Math.cos(theta);
@@ -48,11 +47,7 @@ function getIrisCapGeometry(): THREE.BufferGeometry {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
 
-      const x = r * sinT * cosA;
-      const y = r * sinT * sinA;
-      const z = r * cosT;
-
-      positions.push(x, y, z);
+      positions.push(r * sinT * cosA, r * sinT * sinA, r * cosT);
       uvs.push(0.5 + rt * 0.5 * cosA, 0.5 + rt * 0.5 * sinA);
     }
   }
@@ -82,7 +77,7 @@ function getIrisCapGeometry(): THREE.BufferGeometry {
 export const BeautyEye: React.FC<BeautyEyeProps> = ({
   side,
   lashStyle,
-  skinMaterial,
+  eyelidMaterial,
   corneaEnvMap,
 }) => {
   const sideSign: -1 | 1 = side === 'left' ? -1 : 1;
@@ -101,8 +96,6 @@ export const BeautyEye: React.FC<BeautyEyeProps> = ({
   useFrame(() => {
     const closure01 = THREE.MathUtils.clamp(animatedStudioState.eyelidClosure / 100, 0, 0.85);
     if (upperLidPivotRef.current) {
-      // 0% Open: upper lid rests naturally at -10 deg (kissing top edge of dark iris)
-      // 70% Relaxed Lash-Mapping: upper lid drapes smoothly down to +32 deg over cornea
       const lidPitchRad = THREE.MathUtils.degToRad(-10 + closure01 * 60);
       upperLidPivotRef.current.rotation.x = lidPitchRad;
     }
@@ -117,7 +110,6 @@ export const BeautyEye: React.FC<BeautyEyeProps> = ({
     <group position={[xPos, HEAD_ANATOMY.EYE_Y, HEAD_ANATOMY.EYE_Z]}>
       {/* Articulated Eyeball: Natural Sclera + Curved Deep Espresso Iris + Optical Catchlight Cornea */}
       <group ref={eyeballRef}>
-        {/* Sclera */}
         <mesh castShadow={false} receiveShadow>
           <sphereGeometry args={[eyeR, 36, 32]} />
           <meshPhysicalMaterial
@@ -131,7 +123,7 @@ export const BeautyEye: React.FC<BeautyEyeProps> = ({
           />
         </mesh>
 
-        {/* Convex Curved Dark Espresso Iris Cap (sits cleanly outside sclera with zero poke-through!) */}
+        {/* Convex Curved Dark Espresso Iris Cap */}
         <mesh geometry={irisCapGeo}>
           <meshPhysicalMaterial
             map={irisTexture}
@@ -144,12 +136,7 @@ export const BeautyEye: React.FC<BeautyEyeProps> = ({
           />
         </mesh>
 
-        {/*
-          Optical Wet Cornea Catchlight Shell:
-          Pure-black base with AdditiveBlending + sharp clearcoat dielectric reflection
-          so dark room areas add zero fog over the deep dark iris while bright studio
-          emitters (Umbrella + lower Clamshell Reflector) pop as crisp single & dual catchlights!
-        */}
+        {/* Optical Wet Cornea Catchlight Shell — crisp single & dual catchlights across all 6 presets */}
         <mesh position={[0, 0, eyeR * 0.04]} scale={[1.0, 1.0, 1.05]}>
           <sphereGeometry args={[eyeR * 1.028, 40, 32]} />
           <meshPhysicalMaterial
@@ -170,28 +157,35 @@ export const BeautyEye: React.FC<BeautyEyeProps> = ({
         </mesh>
       </group>
 
-      {/* Articulated Upper Eyelid + Curved 3D Upper Eyelashes */}
+      {/* Articulated Upper Eyelid + Curved 3D Upper Eyelashes with silky clearcoat sheen */}
       <group ref={upperLidPivotRef} rotation={[-0.18, 0, 0]}>
-        <mesh geometry={upperLidGeo} material={skinMaterial} castShadow receiveShadow />
+        <mesh geometry={upperLidGeo} material={eyelidMaterial} castShadow receiveShadow />
 
-        {/* Subtle dark lash-root waterline right along upper lid rim */}
+        {/* Subtle silky root-band liner sheen + curved 3D upper lash mesh */}
         <mesh geometry={lashes.upper} castShadow receiveShadow={false}>
-          <meshStandardMaterial
-            color="#09090c"
-            roughness={0.32}
-            metalness={0.12}
+          <meshPhysicalMaterial
+            color="#07070a"
+            roughness={0.35}
+            metalness={0.04}
+            clearcoat={0.54}
+            clearcoatRoughness={0.22}
+            sheen={0.22}
+            sheenRoughness={0.52}
+            sheenColor="#2e2621"
             side={THREE.DoubleSide}
           />
         </mesh>
       </group>
 
       {/* Contoured Lower Eyelid + Curved 3D Lower Lashes */}
-      <mesh geometry={lowerLidGeo} material={skinMaterial} castShadow={false} receiveShadow />
+      <mesh geometry={lowerLidGeo} material={eyelidMaterial} castShadow={false} receiveShadow />
       <mesh geometry={lashes.lower} castShadow={false} receiveShadow={false}>
-        <meshStandardMaterial
-          color="#121116"
+        <meshPhysicalMaterial
+          color="#0c0b0f"
           roughness={0.42}
-          metalness={0.08}
+          metalness={0.03}
+          clearcoat={0.38}
+          clearcoatRoughness={0.28}
           side={THREE.DoubleSide}
         />
       </mesh>

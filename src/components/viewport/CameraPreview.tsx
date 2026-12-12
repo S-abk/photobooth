@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Camera, Grid3X3, Maximize2, Minimize2, ScanEye, User } from 'lucide-react';
+import { Camera, Focus, Grid3X3, Maximize2, Minimize2, ScanEye, User } from 'lucide-react';
 import { CAMERA_HEIGHT_FEET } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CameraFramingMode, CameraHeightPreset, FocalLengthMm } from '../../types/studio';
@@ -61,7 +61,6 @@ const StudioCameraController: React.FC = () => {
       }
     }
 
-    // Apply Exposure / ISO Compensation directly to WebGL toneMappingExposure
     const targetExposure = 1.08 * Math.pow(2, cameraState.exposureEv);
     gl.toneMappingExposure = THREE.MathUtils.lerp(
       gl.toneMappingExposure,
@@ -90,9 +89,10 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
       : `${cameraState.exposureEv.toFixed(1)} EV`;
 
   const focalOptions: Array<{ value: FocalLengthMm; label: string }> = [
+    { value: 35, label: '35mm' },
     { value: 50, label: '50mm' },
     { value: 85, label: '85mm' },
-    { value: 105, label: '105mm Macro' },
+    { value: 105, label: '105mm' },
   ];
 
   const heightOptions: Array<{ value: CameraHeightPreset; label: string }> = [
@@ -102,9 +102,17 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
   ];
 
   const framingOptions: Array<{ value: CameraFramingMode; label: string; icon: React.ReactNode }> = [
-    { value: 'portrait', label: 'Portrait', icon: <User className="h-3 w-3" /> },
+    { value: 'headshot', label: 'Headshot', icon: <User className="h-3 w-3" /> },
+    { value: 'beauty-closeup', label: 'Beauty Close-Up', icon: <Focus className="h-3 w-3" /> },
     { value: 'tight-eye-macro', label: 'Tight Eye Macro', icon: <ScanEye className="h-3 w-3" /> },
   ];
+
+  const framingBadge =
+    cameraState.framing === 'tight-eye-macro'
+      ? 'Tight Eye Macro'
+      : cameraState.framing === 'beauty-closeup'
+        ? 'Beauty Close-Up'
+        : 'Headshot';
 
   return (
     <div
@@ -117,11 +125,11 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
           <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
           <Camera className="h-3.5 w-3.5 text-zinc-300" />
           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
-            Live Camera Preview
+            Camera Preview
           </span>
         </div>
 
-        {/* Framing Mode Toggle: Portrait vs Tight Eye Macro */}
+        {/* Framing Mode Toggle: Headshot | Beauty Close-Up | Tight Eye Macro */}
         <div className="flex items-center gap-1.5">
           <div
             className="flex rounded-md border border-studio-border bg-studio-bg p-0.5"
@@ -135,7 +143,7 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
                   type="button"
                   onClick={() => updateCamera({ framing: opt.value })}
                   data-testid={`framing-${opt.value}`}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium transition ${
+                  className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap transition ${
                     active
                       ? 'bg-studio-accent/20 text-amber-200 ring-1 ring-studio-accent/50'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -194,9 +202,12 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
         </Canvas>
 
         {/* Camera Telemetry Badge Overlay */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 font-mono text-[10px] text-zinc-200/90">
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-200/90">
           <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
             {cameraState.focalLength}mm
+          </span>
+          <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
+            {framingBadge}
           </span>
           <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
             {CAMERA_HEIGHT_FEET[cameraState.heightPreset].label}
@@ -213,7 +224,6 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
             <div className="absolute inset-x-0 top-2/3 h-px bg-white/15" />
             <div className="absolute inset-y-0 left-1/3 w-px bg-white/15" />
             <div className="absolute inset-y-0 left-2/3 w-px bg-white/15" />
-            {/* Eye-line subtle horizontal reference */}
             <div className="absolute inset-x-6 top-[48%] flex items-center justify-between">
               <span className="h-px w-6 bg-amber-400/60" />
               <span className="h-3 w-3 rounded-full border border-amber-400/50" />
@@ -229,7 +239,7 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
           compact ? 'px-2.5 py-2 space-y-2' : 'px-3.5 py-2.5 space-y-2.5'
         }`}
       >
-        {/* Row 1: Focal Length & Camera Height */}
+        {/* Row 1: Focal Length (35 / 50 / 85 / 105mm) & Camera Height */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
             <div className="mb-1 flex items-center justify-between">
@@ -240,14 +250,14 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
                 {tf.fov.toFixed(1)}° vFOV
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-4 gap-1">
               {focalOptions.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => updateCamera({ focalLength: opt.value })}
                   data-testid={`focal-${opt.value}`}
-                  className={`rounded-md border px-1.5 py-1 text-[10px] font-medium transition ${
+                  className={`rounded-md border px-1 py-1 text-[10px] font-medium transition ${
                     cameraState.focalLength === opt.value
                       ? 'border-studio-accent/60 bg-studio-accent/20 text-amber-200'
                       : 'border-studio-border bg-studio-bg text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'

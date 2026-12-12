@@ -18,12 +18,16 @@ interface StrandSpec {
   curlAmount: number;
 }
 
+/**
+ * Appends a smooth 8-segment curved 3D eyelash ribbon strand with a slightly fuller
+ * lash-band root transitioning smoothly to a delicate tapered tip.
+ */
 function appendLashStrand(
   spec: StrandSpec,
   positions: number[],
   normals: number[],
   indices: number[],
-  segments = 6
+  segments = 8
 ): void {
   const { root, dirOut, curlUp, length, baseWidth, curlAmount } = spec;
 
@@ -40,9 +44,9 @@ function appendLashStrand(
 
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
-    // Natural editorial C/D-curl: sweeps forward out from lid, then lifts smoothly upward
-    const outDist = length * (t * 0.96 - Math.pow(t, 2.8) * 0.24 * curlAmount);
-    const upDist = length * (Math.pow(t, 2.05) * 0.72 * curlAmount);
+    // Graceful C/D-curl Bezier sweep: projects forward from lid margin, then curls cleanly upward
+    const outDist = length * (t * 0.96 - Math.pow(t, 2.85) * 0.25 * curlAmount);
+    const upDist = length * (Math.pow(t, 2.0) * 0.74 * curlAmount);
 
     pt.copy(root).addScaledVector(dirOut, outDist).addScaledVector(curlUp, upDist);
 
@@ -55,7 +59,10 @@ function appendLashStrand(
 
     normal.crossVectors(side, tangent).normalize();
 
-    const width = baseWidth * Math.pow(1 - t, 1.45) + 0.0002;
+    // Subtle root fullness tapering smoothly into a fine natural lash tip
+    const rootBoost = 1 + 0.26 * Math.exp(-Math.pow(t / 0.18, 2));
+    const taper = Math.pow(1 - t, 1.72);
+    const width = baseWidth * rootBoost * taper + 0.00012;
     const halfW = width * 0.5;
 
     positions.push(
@@ -96,13 +103,13 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
 
   const rLid = HEAD_ANATOMY.EYE_RADIUS + 0.0085;
 
-  // Matches the exact arched almond lash margin of getUpperEyelidGeometry()!
   const upperMarginPoint = (t: number, rowOffsetDeg = 0): { pos: THREE.Vector3; theta: number } => {
     const u = sideSign > 0 ? t : 1 - t;
     const centered = u * 2 - 1;
-    const theta = centered * THREE.MathUtils.degToRad(50);
+    const theta = centered * THREE.MathUtils.degToRad(52);
     const arch = Math.cos(centered * Math.PI * 0.5);
-    const localElev = -(1 - arch) * THREE.MathUtils.degToRad(14) + THREE.MathUtils.degToRad(rowOffsetDeg);
+    const localElev =
+      -(1 - arch) * THREE.MathUtils.degToRad(14) + THREE.MathUtils.degToRad(rowOffsetDeg);
     const cosE = Math.cos(localElev);
     const pos = new THREE.Vector3(
       rLid * cosE * Math.sin(theta) * 1.175,
@@ -112,7 +119,6 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
     return { pos, theta };
   };
 
-  // Editorial cat/doll-eye beauty lash map (8mm inner -> 13mm outer-center -> 11mm outer corner)
   const lashLengthMap = (t: number): number => {
     const bell = Math.sin(Math.pow(t, 0.85) * Math.PI);
     return 0.019 + bell * 0.022 + smoothstep01(t, 0.45, 0.85) * 0.009;
@@ -123,7 +129,7 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
   const upIdx: number[] = [];
 
   if (style === 'classic') {
-    const count = 36;
+    const count = 38;
     for (let i = 0; i < count; i++) {
       const t = 0.04 + (i / (count - 1)) * 0.92;
       const { pos, theta } = upperMarginPoint(t, 1.5);
@@ -146,8 +152,8 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
       );
     }
   } else if (style === 'wispy') {
-    // 1. Soft feathery base layer
-    const baseCount = 36;
+    // 1. Feathery base layer
+    const baseCount = 38;
     for (let i = 0; i < baseCount; i++) {
       const t = 0.04 + (i / (baseCount - 1)) * 0.92;
       const { pos, theta } = upperMarginPoint(t, 1.0);
@@ -175,7 +181,7 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
     for (const st of spikeTs) {
       for (let k = -1; k <= 1; k++) {
         const t = THREE.MathUtils.clamp(st + k * 0.011, 0.03, 0.97);
-        const { pos, theta } = upperMarginPoint(t, 2.6);
+        const { pos, theta } = upperMarginPoint(t, 2.5);
         const flareX =
           Math.sin(theta) * 0.65 + sideSign * (st - 0.3) * 0.4 - k * sideSign * 0.08;
         const dirOut = new THREE.Vector3(flareX, -0.1, 0.96).normalize();
@@ -187,7 +193,7 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
             dirOut,
             curlUp,
             length: lashLengthMap(st) * 1.26,
-            baseWidth: k === 0 ? 0.0026 : 0.0018,
+            baseWidth: k === 0 ? 0.0025 : 0.0017,
             curlAmount: 1.08,
           },
           upPos,
@@ -204,7 +210,7 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
       const baseLen = lashLengthMap(t) * 1.12;
 
       for (let row = 0; row < 2; row++) {
-        const { pos, theta } = upperMarginPoint(t, row * 3.0 + 0.8);
+        const { pos, theta } = upperMarginPoint(t, row * 2.8 + 0.8);
         for (let fanIdx = -1; fanIdx <= 1; fanIdx += 2) {
           const spread = fanIdx * 0.14;
           const flareX = Math.sin(theta) * 0.68 + sideSign * (t - 0.3) * 0.38 + spread;
@@ -221,7 +227,7 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
               dirOut,
               curlUp,
               length: baseLen * (0.94 + row * 0.1 + rand() * 0.08),
-              baseWidth: 0.0025,
+              baseWidth: 0.0024,
               curlAmount: 1.12 + row * 0.1,
             },
             upPos,
@@ -272,13 +278,13 @@ export function getLashGeometries(style: LashStyle, sideSign: -1 | 1): LashGeome
         dirOut,
         curlUp: curlDown,
         length: len,
-        baseWidth: style === 'volume' ? 0.0015 : 0.0012,
+        baseWidth: style === 'volume' ? 0.0014 : 0.0011,
         curlAmount: 0.68,
       },
       loPos,
       loNorm,
       loIdx,
-      4
+      6
     );
   }
 

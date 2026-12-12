@@ -306,7 +306,7 @@ export function computeReflectorBounce(
   };
 }
 
-/** Computes physical Studio Camera position and lookAt target for Portrait vs Tight Eye Macro framing. */
+/** Computes physical Studio Camera position and lookAt target for Headshot, Beauty Close-Up, and Tight Eye Macro framing. */
 export function computeStudioCameraTransform(camera: CameraState): {
   position: Vec3;
   lookAt: Vec3;
@@ -316,21 +316,31 @@ export function computeStudioCameraTransform(camera: CameraState): {
   const heightFt = CAMERA_HEIGHT_FEET[camera.heightPreset].y;
   const fov = focalLengthToVerticalFov(camera.focalLength);
 
-  // Base studio camera distance in Portrait mode (5.4 ft keeps 85mm & 105mm framing classic beauty
-  // and keeps the low clamshell reflector cleanly below the bottom edge of the frame)
+  // Headshot framing: classic head-and-shoulders distance (keeps low clamshell reflector cleanly below 85mm & 105mm frames)
   let camZ = 5.4;
   let camY = heightFt;
   let targetY = 4.46;
 
-  if (camera.framing === 'tight-eye-macro') {
-    // Move camera close for inspecting lash separation & catchlights up close
+  if (camera.framing === 'beauty-closeup') {
+    // Tight crown-to-chin editorial beauty close-up scaled naturally per focal length
+    const closeupDistByLens: Record<FocalLengthMm, number> = {
+      35: 1.68,
+      50: 2.38,
+      85: 3.65,
+      105: 4.35,
+    };
+    camZ = SUBJECT_EYE_Z + closeupDistByLens[camera.focalLength];
+    camY = THREE.MathUtils.lerp(SUBJECT_EYE_Y, heightFt, 0.68);
+    targetY = 4.47;
+  } else if (camera.framing === 'tight-eye-macro') {
+    // Close macro framing for inspecting lash separation, eyelid glare & dual catchlights
     const macroDistByLens: Record<FocalLengthMm, number> = {
+      35: 0.72,
       50: 0.96,
       85: 1.52,
       105: 1.88,
     };
     camZ = SUBJECT_EYE_Z + macroDistByLens[camera.focalLength];
-    // Gently pull height closer to eye level in macro so eyes stay centered in frame
     camY = THREE.MathUtils.lerp(SUBJECT_EYE_Y, heightFt, 0.35);
     targetY = SUBJECT_EYE_Y + 0.015;
   }

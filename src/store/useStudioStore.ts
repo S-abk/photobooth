@@ -1,8 +1,9 @@
 import { create } from 'zustand';
-import { LASH_PRESETS } from '../data/presets';
+import { STUDIO_PRESETS } from '../data/presets';
 import type {
   BackdropPresetId,
   CameraState,
+  CustomSubjectState,
   GizmoMode,
   KeyLightState,
   PresetId,
@@ -18,7 +19,7 @@ function buildSnapshotFromPreset(
   presetId: PresetId,
   preserveSubjectAppearance?: Pick<SubjectState, 'skinTone' | 'skinOil' | 'lashStyle'>
 ): StudioRigSnapshot {
-  const preset = LASH_PRESETS[presetId].snapshot;
+  const preset = STUDIO_PRESETS[presetId].snapshot;
   return {
     backdrop: preset.backdrop,
     keyLight: {
@@ -52,6 +53,7 @@ interface StudioStoreState {
   speedlight: SpeedlightState;
   reflector: ReflectorState;
   subject: SubjectState;
+  customSubject: CustomSubjectState;
   camera: CameraState;
 
   // UI & Viewport Controls
@@ -75,6 +77,12 @@ interface StudioStoreState {
   updateSubject: (patch: Partial<SubjectState>) => void;
   updateCamera: (patch: Partial<CameraState>) => void;
 
+  // Custom .glb / .gltf Subject Actions
+  loadCustomGlbFile: (file: File) => void;
+  clearCustomGlb: () => void;
+  setCustomGlbError: (error: string | null) => void;
+  updateCustomGlbCalibration: (patch: Partial<Pick<CustomSubjectState, 'scale' | 'heightOffset'>>) => void;
+
   selectGear: (gear: SelectableGearId) => void;
   setGizmoMode: (mode: GizmoMode) => void;
   setSidebarOpen: (open: boolean) => void;
@@ -91,6 +99,14 @@ const initial = buildSnapshotFromPreset('classic-clamshell');
 export const useStudioStore = create<StudioStoreState>((set, get) => ({
   activePreset: 'classic-clamshell',
   ...initial,
+
+  customSubject: {
+    url: null,
+    fileName: null,
+    error: null,
+    scale: 1.0,
+    heightOffset: 0.0,
+  },
 
   selectedGear: null,
   gizmoMode: 'translate',
@@ -112,7 +128,6 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     set((state) => ({
       activePreset: presetId,
       ...next,
-      // Keep user's current framing guides preference
       camera: {
         ...next.camera,
         showGuides: state.camera.showGuides,
@@ -163,6 +178,80 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   updateCamera: (patch) =>
     set((state) => ({
       camera: { ...state.camera, ...patch },
+    })),
+
+  loadCustomGlbFile: (file) => {
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.glb') && !lowerName.endsWith('.gltf')) {
+      set((state) => ({
+        customSubject: {
+          ...state.customSubject,
+          error: 'Unsupported file type. Please choose a .glb or .gltf 3D model.',
+        },
+      }));
+      return;
+    }
+
+    const prevUrl = get().customSubject.url;
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+    }
+
+    const blobUrl = URL.createObjectURL(file);
+    set({
+      customSubject: {
+        url: blobUrl,
+        fileName: file.name,
+        error: null,
+        scale: 1.0,
+        heightOffset: 0.0,
+      },
+    });
+  },
+
+  clearCustomGlb: () => {
+    const prevUrl = get().customSubject.url;
+    if (prevUrl) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    set({
+      customSubject: {
+        url: null,
+        fileName: null,
+        error: null,
+        scale: 1.0,
+        heightOffset: 0.0,
+      },
+    });
+  },
+
+  setCustomGlbError: (error) => {
+    const prevUrl = get().customSubject.url;
+    if (prevUrl && error) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    set((state) => ({
+      customSubject: error
+        ? {
+            url: null,
+            fileName: null,
+            error,
+            scale: 1.0,
+            heightOffset: 0.0,
+          }
+        : {
+            ...state.customSubject,
+            error: null,
+          },
+    }));
+  },
+
+  updateCustomGlbCalibration: (patch) =>
+    set((state) => ({
+      customSubject: {
+        ...state.customSubject,
+        ...patch,
+      },
     })),
 
   selectGear: (gear) =>

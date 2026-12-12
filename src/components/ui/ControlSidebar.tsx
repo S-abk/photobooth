@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Box,
   CircleDot,
   Layers,
+  RotateCcw,
   Sun,
+  Upload,
   UserRound,
   Zap,
 } from 'lucide-react';
-import { BACKDROP_PRESETS, LASH_PRESETS, SKIN_TONE_PRESETS } from '../../data/presets';
+import { BACKDROP_PRESETS, SKIN_TONE_PRESETS, STUDIO_PRESETS } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
 import type {
   BackdropPresetId,
@@ -82,7 +86,14 @@ export const ControlSidebar: React.FC = () => {
   const updateReflector = useStudioStore((s) => s.updateReflector);
   const subject = useStudioStore((s) => s.subject);
   const updateSubject = useStudioStore((s) => s.updateSubject);
+  const customSubject = useStudioStore((s) => s.customSubject);
+  const loadCustomGlbFile = useStudioStore((s) => s.loadCustomGlbFile);
+  const clearCustomGlb = useStudioStore((s) => s.clearCustomGlb);
+  const updateCustomGlbCalibration = useStudioStore((s) => s.updateCustomGlbCalibration);
   const selectGear = useStudioStore((s) => s.selectGear);
+
+  const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!sidebarOpen) {
     return null;
@@ -103,9 +114,19 @@ export const ControlSidebar: React.FC = () => {
     else if (id === 'reflector') selectGear('reflector');
   };
 
+  const handleFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    loadCustomGlbFile(files[0]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const bounce = computeReflectorBounce(keyLight, reflector);
   const keyDistFt = distanceFromSubjectFt(keyLight.position);
   const speedDistFt = distanceFromSubjectFt(speedlight.position);
+  const activePresetDef = STUDIO_PRESETS[activePreset];
+  const hasCustomGlb = Boolean(customSubject.url);
 
   return (
     <aside
@@ -114,14 +135,25 @@ export const ControlSidebar: React.FC = () => {
     >
       {/* Active Preset Summary Strip */}
       <div className="border-b border-studio-border/80 bg-[#0f1218] px-3.5 py-2.5">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-studio-accent">
-          Active Setup
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-studio-accent">
+            Active Setup
+          </span>
+          <span
+            className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider ${
+              activePresetDef.category === 'portrait'
+                ? 'bg-sky-500/15 text-sky-300'
+                : 'bg-amber-500/15 text-amber-200'
+            }`}
+          >
+            {activePresetDef.category === 'portrait' ? 'Portrait' : 'Beauty / Lash'}
+          </span>
         </div>
         <div className="mt-0.5 text-xs font-semibold text-zinc-100">
-          {LASH_PRESETS[activePreset].name}
+          {activePresetDef.name}
         </div>
         <p className="mt-0.5 text-[10.5px] leading-relaxed text-studio-muted">
-          {LASH_PRESETS[activePreset].tagline}
+          {activePresetDef.tagline}
         </p>
       </div>
 
@@ -162,7 +194,6 @@ export const ControlSidebar: React.FC = () => {
               </span>
             </div>
 
-            {/* Modifier Surface Toggle */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-zinc-300">Modifier Surface</div>
               <div className="grid grid-cols-3 gap-1">
@@ -204,7 +235,7 @@ export const ControlSidebar: React.FC = () => {
             <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Aim & Feathering
+                  Aim &amp; Feathering
                 </span>
                 {keyLight.horizontalFeather !== 0 && (
                   <button
@@ -311,20 +342,21 @@ export const ControlSidebar: React.FC = () => {
               onChange={(v) => updateSpeedlight({ power: v })}
             />
 
-            {/* Aim Target Toggle */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-zinc-300">Aim Target</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
                     ['backdrop', 'Backdrop Sweep'],
-                    ['subject-rim', 'Subject Rim / Lashes'],
+                    ['subject-rim', 'Subject Rim / Hair'],
                   ] as Array<[SpeedlightAimMode, string]>
                 ).map(([mode, label]) => (
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => updateSpeedlight({ aimMode: mode, aimOffsetYaw: 0, aimOffsetPitch: 0 })}
+                    onClick={() =>
+                      updateSpeedlight({ aimMode: mode, aimOffsetYaw: 0, aimOffsetPitch: 0 })
+                    }
                     className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
                       speedlight.aimMode === mode
                         ? 'border-sky-400/70 bg-sky-500/20 text-sky-100'
@@ -337,7 +369,6 @@ export const ControlSidebar: React.FC = () => {
               </div>
             </div>
 
-            {/* Zoom / Beam Width */}
             <div className="space-y-2 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
               <SliderRow
                 label="Zoom / Beam Width"
@@ -347,10 +378,10 @@ export const ControlSidebar: React.FC = () => {
                 step={1}
                 value={speedlight.zoomMm}
                 onChange={(v) => updateSpeedlight({ zoomMm: v })}
-                hint="24mm wide flood for backdrop blowout · 105mm tight snoot for cheek & lash-tip rim."
+                hint="24mm wide flood for backdrop blowout · 70–105mm tight snoot for hair, jaw & lash rim."
               />
-              <div className="grid grid-cols-4 gap-1">
-                {[24, 50, 85, 105].map((mm) => (
+              <div className="grid grid-cols-5 gap-1">
+                {[24, 50, 70, 85, 105].map((mm) => (
                   <button
                     key={mm}
                     type="button"
@@ -361,7 +392,7 @@ export const ControlSidebar: React.FC = () => {
                         : 'border-studio-border bg-studio-panel text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    {mm}mm
+                    {mm}
                   </button>
                 ))}
               </div>
@@ -426,7 +457,6 @@ export const ControlSidebar: React.FC = () => {
               </span>
             </div>
 
-            {/* Surface Toggle */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-zinc-300">Reflector Surface</div>
               <div className="grid grid-cols-4 gap-1">
@@ -463,7 +493,6 @@ export const ControlSidebar: React.FC = () => {
               </div>
             </div>
 
-            {/* Real-time Linked Bounce Physics Telemetry */}
             <div className="rounded-lg border border-studio-border/80 bg-studio-bg/70 p-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-[10.5px]">
                 <span className="text-studio-muted">Calculated Bounce Output</span>
@@ -522,8 +551,8 @@ export const ControlSidebar: React.FC = () => {
               <SliderRow
                 label="Left / Right (X)"
                 valueText={`${reflector.position[0] >= 0 ? '+' : ''}${reflector.position[0].toFixed(2)} ft`}
-                min={-4.0}
-                max={4.0}
+                min={-4.5}
+                max={4.5}
                 step={0.05}
                 value={reflector.position[0]}
                 onChange={(x) =>
@@ -562,87 +591,195 @@ export const ControlSidebar: React.FC = () => {
           </div>
         )}
 
-        {/* === SUBJECT, SKIN, LASHES & POSE === */}
+        {/* === SUBJECT, CUSTOM GLB, SKIN, LASHES & POSE === */}
         {sidebarTab === 'subject' && (
           <div className="space-y-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
-              Beauty Subject & Lashes
+              Portrait &amp; Beauty Subject
             </h2>
 
-            {/* 4 Skin Tone Presets */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-zinc-300">Skin Tone Preset</div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(['light', 'medium', 'tan', 'deep'] as SkinToneId[]).map((tone) => {
-                  const p = SKIN_TONE_PRESETS[tone];
-                  const active = subject.skinTone === tone;
-                  return (
+            {/* Drag-and-Drop Custom Subject (.glb / .gltf) Loader */}
+            <div className="space-y-2 rounded-lg border border-studio-border/90 bg-studio-bg/70 p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-300">
+                  <Box className="h-3.5 w-3.5 text-studio-accent" />
+                  Custom Subject (.glb / .gltf)
+                </span>
+                {hasCustomGlb && (
+                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-300">
+                    Active
+                  </span>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".glb,.gltf"
+                data-testid="glb-file-input"
+                className="hidden"
+                onChange={(e) => handleFilesSelected(e.target.files)}
+              />
+
+              <div
+                role="button"
+                tabIndex={0}
+                data-testid="glb-dropzone"
+                onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(false);
+                  handleFilesSelected(e.dataTransfer.files);
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-2.5 py-2.5 text-center transition ${
+                  isDragOver
+                    ? 'border-studio-accent bg-studio-accent/15 text-amber-100'
+                    : 'border-studio-border bg-studio-panel/70 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
+                }`}
+              >
+                <Upload className="h-4 w-4 text-studio-accent" />
+                <span className="text-[11px] font-medium">
+                  {hasCustomGlb
+                    ? `Loaded: ${customSubject.fileName}`
+                    : 'Drop .glb / .gltf head or click to browse'}
+                </span>
+                <span className="text-[9.5px] text-studio-muted">
+                  Auto-scales &amp; aligns eyes near 4.5 ft · Local browser only
+                </span>
+              </div>
+
+              {customSubject.error && (
+                <div
+                  data-testid="glb-error-msg"
+                  className="flex items-start gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-1.5 text-[10.5px] leading-snug text-rose-200"
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                  <span>{customSubject.error}</span>
+                </div>
+              )}
+
+              {hasCustomGlb && (
+                <div className="space-y-2.5 border-t border-studio-border/70 pt-2">
+                  <SliderRow
+                    label="Custom Model Scale"
+                    valueText={`${customSubject.scale.toFixed(2)}×`}
+                    min={0.5}
+                    max={2.0}
+                    step={0.05}
+                    value={customSubject.scale}
+                    onChange={(scale) => updateCustomGlbCalibration({ scale })}
+                    testId="glb-scale-slider"
+                  />
+                  <SliderRow
+                    label="Eye-Line Height Offset"
+                    valueText={`${customSubject.heightOffset >= 0 ? '+' : ''}${customSubject.heightOffset.toFixed(2)} ft`}
+                    min={-0.5}
+                    max={0.5}
+                    step={0.02}
+                    value={customSubject.heightOffset}
+                    onChange={(heightOffset) => updateCustomGlbCalibration({ heightOffset })}
+                    testId="glb-height-slider"
+                  />
+                  <button
+                    type="button"
+                    data-testid="reset-procedural-btn"
+                    onClick={clearCustomGlb}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-studio-border bg-studio-panel px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-zinc-500 hover:bg-studio-surface"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-studio-accent" />
+                    Reset to Procedural Subject
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Procedural Skin & Lash Controls (dimmed note when custom GLB overrides procedural mesh) */}
+            <div className={`space-y-3.5 ${hasCustomGlb ? 'opacity-55' : ''}`}>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-zinc-300">Skin Tone Preset</span>
+                  {hasCustomGlb && (
+                    <span className="text-[9.5px] text-studio-muted">Procedural only</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['light', 'medium', 'tan', 'deep'] as SkinToneId[]).map((tone) => {
+                    const p = SKIN_TONE_PRESETS[tone];
+                    const active = subject.skinTone === tone;
+                    return (
+                      <button
+                        key={tone}
+                        type="button"
+                        data-testid={`skin-${tone}`}
+                        onClick={() => updateSubject({ skinTone: tone })}
+                        className={`flex flex-col items-center gap-1 rounded-lg border py-2 text-[10.5px] font-medium transition ${
+                          active
+                            ? 'border-studio-accent bg-studio-accent/20 text-amber-100'
+                            : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        <span
+                          className="h-5 w-5 rounded-full border border-white/20 shadow-inner"
+                          style={{ backgroundColor: p.swatch }}
+                        />
+                        <span>{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <SliderRow
+                label="Skin Oil / Specular Glare"
+                valueText={
+                  subject.skinOil < 25
+                    ? `${subject.skinOil}% Matte`
+                    : subject.skinOil > 65
+                      ? `${subject.skinOil}% Dewy`
+                      : `${subject.skinOil}% Satin`
+                }
+                min={0}
+                max={100}
+                value={subject.skinOil}
+                onChange={(v) => updateSubject({ skinOil: v })}
+                hint="Weighted higher on eyelids, nose bridge, forehead & cheekbones to test umbrella feathering."
+                testId="skin-oil-slider"
+              />
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-zinc-300">Eyelash Style</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['classic', 'wispy', 'volume'] as LashStyle[]).map((style) => (
                     <button
-                      key={tone}
+                      key={style}
                       type="button"
-                      data-testid={`skin-${tone}`}
-                      onClick={() => updateSubject({ skinTone: tone })}
-                      className={`flex flex-col items-center gap-1 rounded-lg border py-2 text-[10.5px] font-medium transition ${
-                        active
-                          ? 'border-studio-accent bg-studio-accent/20 text-amber-100'
+                      data-testid={`lash-${style}`}
+                      onClick={() => updateSubject({ lashStyle: style })}
+                      className={`rounded-md border py-1.5 text-[11px] font-medium capitalize transition ${
+                        subject.lashStyle === style
+                          ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
                           : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
-                      <span
-                        className="h-5 w-5 rounded-full border border-white/20 shadow-inner"
-                        style={{ backgroundColor: p.swatch }}
-                      />
-                      <span>{p.label}</span>
+                      {style}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Skin Oil / Roughness Slider */}
-            <SliderRow
-              label="Skin Oil / Specular Glare"
-              valueText={
-                subject.skinOil < 25
-                  ? `${subject.skinOil}% Matte`
-                  : subject.skinOil > 65
-                    ? `${subject.skinOil}% Dewy`
-                    : `${subject.skinOil}% Satin`
-              }
-              min={0}
-              max={100}
-              value={subject.skinOil}
-              onChange={(v) => updateSubject({ skinOil: v })}
-              hint="Preview specular glare on upper eyelids, nose bridge, and cheekbones."
-              testId="skin-oil-slider"
-            />
-
-            {/* Lash Style Toggle */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-zinc-300">Eyelash Style</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['classic', 'wispy', 'volume'] as LashStyle[]).map((style) => (
-                  <button
-                    key={style}
-                    type="button"
-                    data-testid={`lash-${style}`}
-                    onClick={() => updateSubject({ lashStyle: style })}
-                    className={`rounded-md border py-1.5 text-[11px] font-medium capitalize transition ${
-                      subject.lashStyle === style
-                        ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
-                        : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {style}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Separate Pose Controls: Head Rotation, Chin Tilt, and Eyelid / Downward Gaze */}
+            {/* Separate Pose Controls (Head Rotation & Chin Tilt work on BOTH procedural & custom .glb!) */}
             <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Head Pose & Lash-Mapping Gaze
+                Head Pose &amp; Lash-Mapping Gaze
               </div>
 
               <SliderRow
@@ -721,7 +858,7 @@ export const ControlSidebar: React.FC = () => {
         {sidebarTab === 'backdrop' && (
           <div className="space-y-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
-              Backdrop Sweep & Stage
+              Backdrop Sweep &amp; Stage
             </h2>
 
             <div className="space-y-2">
@@ -764,9 +901,10 @@ export const ControlSidebar: React.FC = () => {
                 sweep.
               </p>
               <p className="text-[10px]">
-                Architecture note: <span className="font-mono text-zinc-300">BeautySubject</span>{' '}
-                supports a drop-in <span className="font-mono text-zinc-300">customGlbUrl</span>{' '}
-                prop to swap the procedural bust for a custom sculpted <span className="font-mono">.glb</span> head.
+                Tip: Drag and drop any custom <span className="font-mono text-zinc-300">.glb</span>{' '}
+                or <span className="font-mono text-zinc-300">.gltf</span> portrait bust in the{' '}
+                <span className="text-zinc-200">Subject</span> tab to test real client or scanned
+                models under all 6 lighting setups.
               </p>
             </div>
           </div>

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 let cachedIrisTexture: THREE.CanvasTexture | null = null;
 let cachedSkinBumpTexture: THREE.CanvasTexture | null = null;
 let cachedSkinRoughnessMap: THREE.CanvasTexture | null = null;
+let cachedSkinClearcoatMap: THREE.CanvasTexture | null = null;
 
 /**
  * Generates a detailed high-contrast dark espresso/hazel iris texture with radial fibers,
@@ -20,11 +21,9 @@ export function getIrisTexture(): THREE.CanvasTexture {
   const cy = size / 2;
   const maxR = size / 2;
 
-  // Base dark limbal background
   ctx.fillStyle = '#0d0907';
   ctx.fillRect(0, 0, size, size);
 
-  // Outer iris radial gradient (deep espresso -> warm dark chestnut -> dark inner ring)
   const grad = ctx.createRadialGradient(cx, cy, maxR * 0.22, cx, cy, maxR);
   grad.addColorStop(0.0, '#140c08');
   grad.addColorStop(0.32, '#3d2518');
@@ -37,7 +36,6 @@ export function getIrisTexture(): THREE.CanvasTexture {
   ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Radial iris stroma fibers (deterministic pseudo-random)
   let seed = 4219;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -49,7 +47,8 @@ export function getIrisTexture(): THREE.CanvasTexture {
     const r0 = maxR * (0.28 + rand() * 0.08);
     const r1 = maxR * (0.76 + rand() * 0.14);
     const alpha = 0.06 + rand() * 0.14;
-    const warm = rand() > 0.45 ? `rgba(130, 82, 46, ${alpha})` : `rgba(38, 22, 14, ${alpha * 1.4})`;
+    const warm =
+      rand() > 0.45 ? `rgba(130, 82, 46, ${alpha})` : `rgba(38, 22, 14, ${alpha * 1.4})`;
 
     ctx.strokeStyle = warm;
     ctx.lineWidth = 1 + rand() * 2.2;
@@ -59,14 +58,12 @@ export function getIrisTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Subtle amber collarette ring around pupil
   ctx.strokeStyle = 'rgba(148, 92, 52, 0.25)';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(cx, cy, maxR * 0.42, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Crisp deep jet-black pupil
   const pupilGrad = ctx.createRadialGradient(cx, cy, maxR * 0.24, cx, cy, maxR * 0.34);
   pupilGrad.addColorStop(0, '#020203');
   pupilGrad.addColorStop(0.82, '#040406');
@@ -85,8 +82,8 @@ export function getIrisTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a subtle tileable skin micro-pore bump texture so specular highlights
- * on eyelids, nose bridge, and cheekbones feel organic rather than plastic.
+ * Tileable organic skin micro-pore bump texture so specular highlights
+ * on eyelids, nose bridge, forehead, and cheekbones read like skin rather than plastic.
  */
 export function getSkinBumpTexture(): THREE.CanvasTexture {
   if (cachedSkinBumpTexture) return cachedSkinBumpTexture;
@@ -106,8 +103,7 @@ export function getSkinBumpTexture(): THREE.CanvasTexture {
   };
 
   for (let i = 0; i < size * size; i++) {
-    // Soft high-frequency skin grain centered around mid-gray
-    const v = Math.floor(118 + rand() * 26);
+    const v = Math.floor(114 + rand() * 32);
     const idx = i * 4;
     data[idx] = v;
     data[idx + 1] = v;
@@ -116,24 +112,51 @@ export function getSkinBumpTexture(): THREE.CanvasTexture {
   }
   ctx.putImageData(img, 0, 0);
 
-  // Subtle blur pass for natural pore softness
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.42;
   ctx.drawImage(canvas, 1, 0);
   ctx.drawImage(canvas, 0, 1);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 8);
+  tex.repeat.set(9, 9);
   tex.needsUpdate = true;
   cachedSkinBumpTexture = tex;
   return tex;
 }
 
+function paintRadialZone(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  u: number,
+  v: number,
+  rx: number,
+  ry: number,
+  rgbVal: number,
+  alpha: number
+) {
+  const px = u * w;
+  const py = (1 - v) * h;
+  const rMax = Math.max(rx, ry);
+  const grad = ctx.createRadialGradient(px, py, 2, px, py, rMax);
+  grad.addColorStop(0, `rgba(${rgbVal}, ${rgbVal}, ${rgbVal}, ${alpha})`);
+  grad.addColorStop(1, `rgba(${rgbVal}, ${rgbVal}, ${rgbVal}, 0)`);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.scale(rx / rMax, ry / rMax);
+  ctx.translate(-px, -py);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(px, py, rMax, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
- * Generates a UV-mapped facial roughness multiplier map where the T-zone, eyelids,
- * nose bridge, and cheekbones are naturally slightly glossier (darker = lower roughness)
- * than the temples and jawline.
+ * UV-mapped facial roughness multiplier map:
+ * Darker values = lower roughness (glossier) across the upper eyelids, brow bone,
+ * forehead center, nose bridge, and high cheekbones; lighter = softer matte temples & jaw.
  */
 export function getSkinRoughnessMap(): THREE.CanvasTexture {
   if (cachedSkinRoughnessMap) return cachedSkinRoughnessMap;
@@ -145,44 +168,63 @@ export function getSkinRoughnessMap(): THREE.CanvasTexture {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Base uniform skin matte-satin roughness multiplier (light gray = higher roughness)
-  ctx.fillStyle = '#e8e8e8';
+  // Matte-satin facial base
+  ctx.fillStyle = '#ececec';
   ctx.fillRect(0, 0, w, h);
 
-  // On our procedural head UV: u=0.5 is front center (+Z), v=0.5 is eye level (y=0)
-  // Note: Canvas y=0 is top (v=1), y=h is bottom (v=0)
-  const paintGlossZone = (u: number, v: number, rx: number, ry: number, darkness: number) => {
-    const px = u * w;
-    const py = (1 - v) * h;
-    const grad = ctx.createRadialGradient(px, py, 2, px, py, Math.max(rx, ry));
-    grad.addColorStop(0, `rgba(95, 95, 95, ${darkness})`);
-    grad.addColorStop(1, 'rgba(95, 95, 95, 0)');
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
-    ctx.translate(-px, -py);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(px, py, Math.max(rx, ry), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  };
-
-  // Forehead / brow bone sheen
-  paintGlossZone(0.5, 0.62, 55, 28, 0.55);
-  // Nose bridge & tip sheen
-  paintGlossZone(0.5, 0.46, 16, 46, 0.78);
-  // Upper eyelids (left & right) — key area for eyelid specular glare!
-  paintGlossZone(0.435, 0.52, 24, 15, 0.85);
-  paintGlossZone(0.565, 0.52, 24, 15, 0.85);
+  // Forehead center & brow bone
+  paintRadialZone(ctx, w, h, 0.5, 0.64, 58, 30, 80, 0.72);
+  // Nose bridge & nasal tip (key T-zone specular ridge)
+  paintRadialZone(ctx, w, h, 0.5, 0.46, 17, 48, 65, 0.88);
+  // Upper eyelids & brow arch (left & right)
+  paintRadialZone(ctx, w, h, 0.435, 0.52, 26, 16, 58, 0.92);
+  paintRadialZone(ctx, w, h, 0.565, 0.52, 26, 16, 58, 0.92);
   // High cheekbones (left & right)
-  paintGlossZone(0.39, 0.43, 34, 24, 0.72);
-  paintGlossZone(0.61, 0.43, 34, 24, 0.72);
+  paintRadialZone(ctx, w, h, 0.39, 0.43, 36, 25, 72, 0.82);
+  paintRadialZone(ctx, w, h, 0.61, 0.43, 36, 25, 72, 0.82);
   // Chin & lower lip sheen
-  paintGlossZone(0.5, 0.30, 24, 18, 0.5);
+  paintRadialZone(ctx, w, h, 0.5, 0.29, 25, 19, 88, 0.58);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   cachedSkinRoughnessMap = tex;
+  return tex;
+}
+
+/**
+ * UV-mapped facial clearcoat weight map:
+ * Brighter values = stronger clearcoat specular glare on eyelids, nose bridge, forehead,
+ * and cheekbones so the Skin Oil slider and umbrella horizontal feathering visibly shift & break glare.
+ */
+export function getSkinClearcoatMap(): THREE.CanvasTexture {
+  if (cachedSkinClearcoatMap) return cachedSkinClearcoatMap;
+
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Subtle base clearcoat on temples/jaw/sides
+  ctx.fillStyle = '#383838';
+  ctx.fillRect(0, 0, w, h);
+
+  // Forehead center & supraorbital brow ridge
+  paintRadialZone(ctx, w, h, 0.5, 0.64, 62, 32, 225, 0.82);
+  // Nose bridge & tip
+  paintRadialZone(ctx, w, h, 0.5, 0.46, 18, 50, 248, 0.95);
+  // Upper eyelids (highest clearcoat weight for beauty glare preview)
+  paintRadialZone(ctx, w, h, 0.435, 0.52, 28, 18, 255, 0.96);
+  paintRadialZone(ctx, w, h, 0.565, 0.52, 28, 18, 255, 0.96);
+  // High cheekbones
+  paintRadialZone(ctx, w, h, 0.39, 0.43, 38, 27, 232, 0.88);
+  paintRadialZone(ctx, w, h, 0.61, 0.43, 38, 27, 232, 0.88);
+  // Chin & lip highlight
+  paintRadialZone(ctx, w, h, 0.5, 0.29, 26, 19, 190, 0.68);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  cachedSkinClearcoatMap = tex;
   return tex;
 }

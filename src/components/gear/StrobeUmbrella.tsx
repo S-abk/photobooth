@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
 import { UMBRELLA_OPTICS, computeKeyLightAim } from '../../utils/lightingPhysics';
+import { getWebGLCapabilities } from '../../utils/webglSupport';
 
 interface StrobeUmbrellaProps {
   mode: 'studio' | 'preview';
@@ -20,6 +21,7 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
 
   const isSelected = mode === 'studio' && selectedGear === 'key';
   const optics = UMBRELLA_OPTICS[modifier];
+  const shadowSize = useMemo(() => getWebGLCapabilities().shadowMapSize, []);
 
   const rootRef = useRef<THREE.Group>(null);
   const headGroupRef = useRef<THREE.Group>(null);
@@ -141,8 +143,8 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
         castShadow
         distance={22}
         decay={2}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
         shadow-bias={-0.00035}
         shadow-normalBias={0.015}
         shadow-radius={modifier === 'shoot-through' ? 5 : modifier === 'white-bounce' ? 3.2 : 1.6}

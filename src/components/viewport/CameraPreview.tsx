@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Camera, Focus, Grid3X3, Maximize2, Minimize2, ScanEye, User } from 'lucide-react';
@@ -6,7 +6,10 @@ import { CAMERA_HEIGHT_FEET } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CameraFramingMode, CameraHeightPreset, FocalLengthMm } from '../../types/studio';
 import { computeStudioCameraTransform } from '../../utils/lightingPhysics';
+import { getCanvasGlOptions, getWebGLCapabilities } from '../../utils/webglSupport';
+import { CanvasErrorBoundary } from '../common/ErrorBoundaries';
 import { StudioSceneContent } from '../scene/StudioSceneContent';
+import { WebGLFallbackView } from './WebGLFallbackView';
 
 /** Global accessor to snapshot the Live Camera Preview WebGL canvas for Setup Card PNG export */
 let registeredPreviewCanvas: HTMLCanvasElement | null = null;
@@ -82,6 +85,13 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
   const previewLayout = useStudioStore((s) => s.previewLayout);
   const setPreviewLayout = useStudioStore((s) => s.setPreviewLayout);
 
+  const webgl = useMemo(() => getWebGLCapabilities(), []);
+  const glOptions = useMemo(
+    () => getCanvasGlOptions(webgl, { preserveDrawingBuffer: true, toneMappingExposure: 1.08 }),
+    [webgl]
+  );
+  const [contextLost, setContextLost] = useState(false);
+
   const tf = computeStudioCameraTransform(cameraState);
   const evText =
     cameraState.exposureEv > 0
@@ -114,6 +124,8 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
         ? 'Beauty Close-Up'
         : 'Headshot';
 
+  const canRender3D = webgl.supported && !contextLost;
+
   return (
     <div
       className="flex h-full w-full flex-col overflow-hidden bg-[#0c0e13]"
@@ -122,7 +134,13 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
       {/* Preview Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-studio-border bg-studio-panel px-3 py-2">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
+          <span
+            className={`h-2 w-2 rounded-full ${
+              canRender3D
+                ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]'
+                : 'bg-amber-400'
+            }`}
+          />
           <Camera className="h-3.5 w-3.5 text-zinc-300" />
           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
             Camera Preview
@@ -184,41 +202,57 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
         </div>
       </div>
 
-      {/* Live WebGL Camera Viewfinder */}
+      {/* Live WebGL Camera Viewfinder (with per-viewport ErrorBoundary & non-WebGL Fallback) */}
       <div className="relative flex-1 min-h-0 bg-black" data-testid="camera-preview-canvas-wrap">
-        <Canvas
-          shadows
-          dpr={[1, 2]}
-          camera={{ position: [0, 4.5, 5.4], fov: 16.07, near: 0.1, far: 40 }}
-          gl={{
-            antialias: true,
-            preserveDrawingBuffer: true,
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
-          }}
-        >
-          <StudioSceneContent mode="preview" />
-          <StudioCameraController />
-        </Canvas>
+        {canRender3D ? (
+          <CanvasErrorBoundary
+            viewportName="CameraPreview"
+            fallback={(msg) => <WebGLFallbackView mode="preview" reason={msg} />}
+          >
+            <Canvas
+              shadows
+              dpr={webgl.dpr}
+              camera={{ position: [0, 4.5, 5.4], fov: 16.07, near: 0.1, far: 40 }}
+              gl={glOptions}
+              onCreated={({ gl }) => {
+                const handleLost = (e: Event) => {
+                  e.preventDefault();
+                  setContextLost(true);
+                };
+                gl.domElement.addEventListener('webglcontextlost', handleLost, false);
+              }}
+            >
+              <StudioSceneContent mode="preview" />
+              <StudioCameraController />
+            </Canvas>
+          </CanvasErrorBoundary>
+        ) : (
+          <WebGLFallbackView
+            mode="preview"
+            reason={contextLost ? 'WebGL context lost.' : undefined}
+          />
+        )}
 
-        {/* Camera Telemetry Badge Overlay */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-200/90">
-          <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
-            {cameraState.focalLength}mm
-          </span>
-          <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
-            {framingBadge}
-          </span>
-          <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
-            {CAMERA_HEIGHT_FEET[cameraState.heightPreset].label}
-          </span>
-          <span className="rounded bg-black/65 px-1.5 py-0.5 text-amber-300 backdrop-blur-sm">
-            ISO {tf.isoEquivalent} ({evText})
-          </span>
-        </div>
+        {/* Camera Telemetry Badge Overlay (when 3D is active) */}
+        {canRender3D && (
+          <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-zinc-200/90">
+            <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
+              {cameraState.focalLength}mm
+            </span>
+            <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
+              {framingBadge}
+            </span>
+            <span className="rounded bg-black/65 px-1.5 py-0.5 backdrop-blur-sm">
+              {CAMERA_HEIGHT_FEET[cameraState.heightPreset].label}
+            </span>
+            <span className="rounded bg-black/65 px-1.5 py-0.5 text-amber-300 backdrop-blur-sm">
+              ISO {tf.isoEquivalent} ({evText})
+            </span>
+          </div>
+        )}
 
         {/* Optional Viewfinder Framing / Eye-Line Reticle */}
-        {cameraState.showGuides && (
+        {canRender3D && cameraState.showGuides && (
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute inset-x-0 top-1/3 h-px bg-white/15" />
             <div className="absolute inset-x-0 top-2/3 h-px bg-white/15" />
@@ -239,7 +273,6 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
           compact ? 'px-2.5 py-2 space-y-2' : 'px-3.5 py-2.5 space-y-2.5'
         }`}
       >
-        {/* Row 1: Focal Length (35 / 50 / 85 / 105mm) & Camera Height */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
             <div className="mb-1 flex items-center justify-between">
@@ -297,7 +330,6 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
           </div>
         </div>
 
-        {/* Row 2: Exposure / ISO Compensation */}
         <div className="flex items-center gap-3">
           <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-studio-muted">
             Exposure / ISO

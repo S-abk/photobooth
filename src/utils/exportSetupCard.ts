@@ -120,6 +120,14 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
       sy = (previewCanvas.height - sh) / 2;
     }
     ctx.drawImage(previewCanvas, sx, sy, sw, sh, previewX, previewY, previewW, previewH);
+  } else {
+    ctx.fillStyle = '#12151c';
+    ctx.fillRect(previewX, previewY, previewW, previewH);
+    ctx.fillStyle = '#8d97ab';
+    ctx.font = '600 16px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('3D Camera Preview Unavailable (No WebGL)', previewX + previewW / 2, previewY + previewH / 2);
+    ctx.textAlign = 'left';
   }
   ctx.strokeStyle = '#2c3446';
   ctx.lineWidth = 1.5;

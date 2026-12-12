@@ -12,11 +12,15 @@ import {
 } from '../../utils/lightingPhysics';
 import * as THREE from 'three';
 
+interface FloorplanOverlayProps {
+  expanded?: boolean;
+}
+
 /**
  * Interactive 2D Top-Down Studio Floorplan SVG inset with 1-ft grid, concentric distance rings,
  * live beam spread wedges, head facing direction, and click-to-select gear markers.
  */
-export const FloorplanOverlay: React.FC = () => {
+export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = false }) => {
   const backdrop = useStudioStore((s) => s.backdrop);
   const keyLight = useStudioStore((s) => s.keyLight);
   const speedlight = useStudioStore((s) => s.speedlight);
@@ -110,7 +114,7 @@ export const FloorplanOverlay: React.FC = () => {
   return (
     <div
       className="pointer-events-auto select-none rounded-xl border border-studio-border/90 bg-[#0d1016]/90 shadow-2xl backdrop-blur-md overflow-hidden"
-      style={{ width: 266 }}
+      style={{ width: expanded ? 340 : 266 }}
       data-testid="floorplan-overlay"
     >
       <div className="flex items-center justify-between border-b border-studio-border/80 px-2.5 py-1.5">
@@ -121,8 +125,8 @@ export const FloorplanOverlay: React.FC = () => {
       </div>
 
       <svg
-        width={W}
-        height={H}
+        width={expanded ? 330 : W}
+        height={expanded ? 314 : H}
         viewBox={`0 0 ${W} ${H}`}
         className="block mx-auto"
       >

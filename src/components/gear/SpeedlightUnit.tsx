@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
 import { computeSpeedlightAim, zoomMmToSpotAngleRad } from '../../utils/lightingPhysics';
+import { getWebGLCapabilities } from '../../utils/webglSupport';
 
 interface SpeedlightUnitProps {
   mode: 'studio' | 'preview';
@@ -18,6 +19,7 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
   const showLightCones = useStudioStore((s) => s.showLightCones);
 
   const isSelected = mode === 'studio' && selectedGear === 'speedlight';
+  const rimShadowSize = useMemo(() => getWebGLCapabilities().rimShadowMapSize, []);
 
   const rootRef = useRef<THREE.Group>(null);
   const riserRef = useRef<THREE.Mesh>(null);
@@ -106,8 +108,8 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
         castShadow={aimMode === 'subject-rim'}
         distance={18}
         decay={2}
-        shadow-mapSize-width={512}
-        shadow-mapSize-height={512}
+        shadow-mapSize-width={rimShadowSize}
+        shadow-mapSize-height={rimShadowSize}
         shadow-bias={-0.0005}
         shadow-normalBias={0.015}
       />

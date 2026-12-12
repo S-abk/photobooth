@@ -16,6 +16,7 @@ import {
 } from '../../geometry/proceduralTextures';
 import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
+import { getWebGLCapabilities } from '../../utils/webglSupport';
 import { BeautyEye } from './BeautyEye';
 
 interface GlbAdapterProps {
@@ -193,14 +194,16 @@ export const BeautySubject: React.FC<{ mode: 'studio' | 'preview' }> = ({ mode }
   const { gl, scene } = useThree();
 
   // Live CubeCamera for photorealistic shaped single & dual catchlights in the glossy corneas
+  // Automatically lowers resolution (64) & target format on software/low-end WebGL renderers
+  const webglCaps = useMemo(() => getWebGLCapabilities(), []);
   const cubeRenderTarget = useMemo(
     () =>
-      new THREE.WebGLCubeRenderTarget(256, {
+      new THREE.WebGLCubeRenderTarget(webglCaps.cubeCameraSize, {
         generateMipmaps: true,
         minFilter: THREE.LinearMipmapLinearFilter,
-        type: THREE.HalfFloatType,
+        type: webglCaps.cubeRenderTargetType,
       }),
-    []
+    [webglCaps.cubeCameraSize, webglCaps.cubeRenderTargetType]
   );
 
   const cubeCamera = useMemo(() => {

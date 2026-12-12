@@ -1,0 +1,276 @@
+import {
+  BACKDROP_PRESETS,
+  BACKDROP_Z,
+  CAMERA_HEIGHT_FEET,
+  LASH_PRESETS,
+  SKIN_TONE_PRESETS,
+} from '../data/presets';
+import type { PresetId, StudioRigSnapshot } from '../types/studio';
+import {
+  REFLECTOR_PROPS,
+  UMBRELLA_OPTICS,
+  computeReflectorBounce,
+  computeStudioCameraTransform,
+  distanceFromSubjectFt,
+} from './lightingPhysics';
+import { getCameraPreviewCanvas } from '../components/viewport/CameraPreview';
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function exportSetupJson(snapshot: StudioRigSnapshot, activePreset: PresetId): void {
+  const bounce = computeReflectorBounce(snapshot.keyLight, snapshot.reflector);
+  const camTf = computeStudioCameraTransform(snapshot.camera);
+
+  const payload = {
+    app: 'LumiLash Studio — 3D Lash Beauty Lighting Simulator',
+    exportedAt: new Date().toISOString(),
+    activePreset: LASH_PRESETS[activePreset].name,
+    units: { distance: 'feet', angles: 'degrees', focalLength: 'mm' },
+    calculatedMetrics: {
+      keyDistanceToSubjectFt: Number(distanceFromSubjectFt(snapshot.keyLight.position).toFixed(2)),
+      reflectorDistanceToSubjectFt: Number(
+        distanceFromSubjectFt(snapshot.reflector.position).toFixed(2)
+      ),
+      reflectorEffectiveBouncePct: bounce.bouncePercent,
+      cameraEquivalentIso: camTf.isoEquivalent,
+      cameraVerticalFovDeg: Number(camTf.fov.toFixed(1)),
+    },
+    settings: snapshot,
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, `lumilash-setup-${activePreset}.json`);
+}
+
+export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: PresetId): void {
+  const W = 1440;
+  const H = 880;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Dark Studio Card Background
+  ctx.fillStyle = '#0b0d11';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle outer frame
+  ctx.strokeStyle = '#262c3a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+
+  // Header
+  const presetMeta = LASH_PRESETS[activePreset];
+  ctx.fillStyle = '#e4b363';
+  ctx.font = '600 13px Inter, system-ui, sans-serif';
+  ctx.fillText('LUMILASH STUDIO · LIGHTING SETUP CARD', 44, 56);
+
+  ctx.fillStyle = '#f4f4f5';
+  ctx.font = '700 28px Inter, system-ui, sans-serif';
+  ctx.fillText(presetMeta.name, 44, 90);
+
+  ctx.fillStyle = '#8d97ab';
+  ctx.font = '400 14px Inter, system-ui, sans-serif';
+  ctx.fillText(
+    `${new Date().toLocaleDateString()} · ${snapshot.camera.focalLength}mm · ${
+      snapshot.camera.framing === 'tight-eye-macro' ? 'Tight Eye Macro' : 'Portrait'
+    } · ${BACKDROP_PRESETS[snapshot.backdrop].label} Backdrop`,
+    44,
+    114
+  );
+
+  // Left Column: Live Camera Preview Snapshot
+  const previewX = 44;
+  const previewY = 138;
+  const previewW = 760;
+  const previewH = 698;
+
+  ctx.fillStyle = '#050608';
+  ctx.fillRect(previewX, previewY, previewW, previewH);
+
+  const previewCanvas = getCameraPreviewCanvas();
+  if (previewCanvas && previewCanvas.width > 0 && previewCanvas.height > 0) {
+    // Aspect-preserving cover crop into preview rect
+    const srcAspect = previewCanvas.width / previewCanvas.height;
+    const dstAspect = previewW / previewH;
+    let sx = 0;
+    let sy = 0;
+    let sw = previewCanvas.width;
+    let sh = previewCanvas.height;
+    if (srcAspect > dstAspect) {
+      sw = previewCanvas.height * dstAspect;
+      sx = (previewCanvas.width - sw) / 2;
+    } else {
+      sh = previewCanvas.width / dstAspect;
+      sy = (previewCanvas.height - sh) / 2;
+    }
+    ctx.drawImage(previewCanvas, sx, sy, sw, sh, previewX, previewY, previewW, previewH);
+  }
+  ctx.strokeStyle = '#2c3446';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(previewX, previewY, previewW, previewH);
+
+  // Right Top: 2D Top-Down Floorplan Schematic
+  const fpX = 834;
+  const fpY = 138;
+  const fpW = 562;
+  const fpH = 310;
+
+  ctx.fillStyle = '#12151c';
+  ctx.fillRect(fpX, fpY, fpW, fpH);
+  ctx.strokeStyle = '#262c3a';
+  ctx.strokeRect(fpX, fpY, fpW, fpH);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 12px Inter, system-ui, sans-serif';
+  ctx.fillText('2D TOP-DOWN FLOORPLAN (FEET)', fpX + 16, fpY + 24);
+
+  const mapMinX = -5.5;
+  const mapMaxX = 5.5;
+  const mapMinZ = -4.6;
+  const mapMaxZ = 6.5;
+  const plotX = fpX + 20;
+  const plotY = fpY + 34;
+  const plotW = fpW - 40;
+  const plotH = fpH - 48;
+  const toX = (x: number) => plotX + ((x - mapMinX) / (mapMaxX - mapMinX)) * plotW;
+  const toY = (z: number) => plotY + ((z - mapMinZ) / (mapMaxZ - mapMinZ)) * plotH;
+  const pxPerFt = Math.min(plotW / (mapMaxX - mapMinX), plotH / (mapMaxZ - mapMinZ));
+
+  // Distance rings
+  [2, 3, 4].forEach((r) => {
+    ctx.beginPath();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = r === 4 ? 'rgba(228,179,99,0.4)' : 'rgba(56,189,248,0.28)';
+    ctx.arc(toX(0), toY(0), r * pxPerFt, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Backdrop line
+  ctx.strokeStyle = BACKDROP_PRESETS[snapshot.backdrop].swatch;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(toX(-4.5), toY(BACKDROP_Z));
+  ctx.lineTo(toX(4.5), toY(BACKDROP_Z));
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+
+  // Subject dot
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(toX(0), toY(0), 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  const camTf = computeStudioCameraTransform(snapshot.camera);
+  const drawMarker = (x: number, z: number, color: string, label: string) => {
+    const mx = toX(x);
+    const my = toY(z);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(mx, my, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 11px monospace';
+    ctx.fillText(label, mx + 11, my + 4);
+  };
+
+  drawMarker(
+    snapshot.keyLight.position[0],
+    snapshot.keyLight.position[2],
+    '#f59e0b',
+    `KEY ${distanceFromSubjectFt(snapshot.keyLight.position).toFixed(1)}'`
+  );
+  drawMarker(
+    snapshot.speedlight.position[0],
+    snapshot.speedlight.position[2],
+    '#38bdf8',
+    `SL ${snapshot.speedlight.zoomMm}mm`
+  );
+  drawMarker(
+    snapshot.reflector.position[0],
+    snapshot.reflector.position[2],
+    '#e2e8f0',
+    `REF ${REFLECTOR_PROPS[snapshot.reflector.surface].label}`
+  );
+  drawMarker(camTf.position[0], camTf.position[2], '#94a3b8', `CAM ${snapshot.camera.focalLength}mm`);
+
+  // Right Bottom: Gear & Subject Specification Table
+  const specX = 834;
+  const specY = 468;
+  const specW = 562;
+  const specH = 368;
+
+  ctx.fillStyle = '#12151c';
+  ctx.fillRect(specX, specY, specW, specH);
+  ctx.strokeStyle = '#262c3a';
+  ctx.strokeRect(specX, specY, specW, specH);
+
+  const bounce = computeReflectorBounce(snapshot.keyLight, snapshot.reflector);
+  const rows: Array<[string, string]> = [
+    [
+      'KEY UMBRELLA',
+      `${UMBRELLA_OPTICS[snapshot.keyLight.modifier].label} · ${snapshot.keyLight.power}% · Pos (${snapshot.keyLight.position.map((v) => v.toFixed(1)).join(', ')}) ft`,
+    ],
+    [
+      'KEY AIM',
+      `Vertical Tilt ${snapshot.keyLight.verticalTilt}° · Horizontal Feather ${snapshot.keyLight.horizontalFeather > 0 ? '+' : ''}${snapshot.keyLight.horizontalFeather}°`,
+    ],
+    [
+      'SPEEDLIGHT',
+      `${snapshot.speedlight.power}% · ${snapshot.speedlight.zoomMm}mm · Aim: ${snapshot.speedlight.aimMode === 'backdrop' ? 'Backdrop' : 'Subject Rim'} · Pos (${snapshot.speedlight.position.map((v) => v.toFixed(1)).join(', ')}) ft`,
+    ],
+    [
+      'REFLECTOR',
+      `${REFLECTOR_PROPS[snapshot.reflector.surface].label} · Tilt ${snapshot.reflector.tiltAngle}° · Yaw ${snapshot.reflector.yawAngle}° · Est. Fill ${bounce.bouncePercent}%`,
+    ],
+    [
+      'SUBJECT SKIN',
+      `${SKIN_TONE_PRESETS[snapshot.subject.skinTone].label} · Skin Oil/Gloss ${snapshot.subject.skinOil}% · Lashes: ${snapshot.subject.lashStyle.toUpperCase()}`,
+    ],
+    [
+      'SUBJECT POSE',
+      `Head Yaw ${snapshot.subject.headYaw}° · Chin Tilt ${snapshot.subject.chinTilt > 0 ? '+' : ''}${snapshot.subject.chinTilt}° · Eyelid Closure ${snapshot.subject.eyelidClosure}%`,
+    ],
+    [
+      'CAMERA & STAGE',
+      `${snapshot.camera.focalLength}mm (${CAMERA_HEIGHT_FEET[snapshot.camera.heightPreset].label}) · ${snapshot.camera.exposureEv >= 0 ? '+' : ''}${snapshot.camera.exposureEv.toFixed(1)} EV (ISO ${camTf.isoEquivalent}) · ${BACKDROP_PRESETS[snapshot.backdrop].label}`,
+    ],
+  ];
+
+  let ry = specY + 34;
+  rows.forEach(([label, value], i) => {
+    ctx.fillStyle = '#e4b363';
+    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    ctx.fillText(label, specX + 18, ry);
+
+    ctx.fillStyle = '#e4e4e7';
+    ctx.font = '400 12.5px monospace';
+    ctx.fillText(value, specX + 18, ry + 18);
+
+    if (i < rows.length - 1) {
+      ctx.strokeStyle = '#1f2430';
+      ctx.beginPath();
+      ctx.moveTo(specX + 18, ry + 29);
+      ctx.lineTo(specX + specW - 18, ry + 29);
+      ctx.stroke();
+    }
+    ry += 48;
+  });
+
+  canvas.toBlob((blob) => {
+    if (blob) {
+      triggerDownload(blob, `lumilash-setup-card-${activePreset}.png`);
+    }
+  }, 'image/png');
+}

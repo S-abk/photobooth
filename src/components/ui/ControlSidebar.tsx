@@ -1,0 +1,807 @@
+import React from 'react';
+import {
+  CircleDot,
+  Layers,
+  Sun,
+  UserRound,
+  Zap,
+} from 'lucide-react';
+import { BACKDROP_PRESETS, LASH_PRESETS, SKIN_TONE_PRESETS } from '../../data/presets';
+import { useStudioStore } from '../../store/useStudioStore';
+import type {
+  BackdropPresetId,
+  LashStyle,
+  ReflectorSurface,
+  SidebarTab,
+  SkinToneId,
+  SpeedlightAimMode,
+  UmbrellaModifier,
+} from '../../types/studio';
+import {
+  REFLECTOR_PROPS,
+  UMBRELLA_OPTICS,
+  computeReflectorBounce,
+  distanceFromSubjectFt,
+} from '../../utils/lightingPhysics';
+
+interface SliderRowProps {
+  label: string;
+  valueText: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+  onChange: (v: number) => void;
+  hint?: string;
+  testId?: string;
+}
+
+const SliderRow: React.FC<SliderRowProps> = ({
+  label,
+  valueText,
+  min,
+  max,
+  step = 1,
+  value,
+  onChange,
+  hint,
+  testId,
+}) => (
+  <div className="space-y-1">
+    <div className="flex items-center justify-between text-[11px]">
+      <span className="font-medium text-zinc-300">{label}</span>
+      <span className="font-mono text-[11px] tabular-nums text-amber-200">{valueText}</span>
+    </div>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      data-testid={testId}
+      onChange={(e) => onChange(parseFloat(e.target.value))}
+      className="studio-slider"
+    />
+    {hint && <p className="text-[10px] leading-snug text-studio-muted">{hint}</p>}
+  </div>
+);
+
+export const ControlSidebar: React.FC = () => {
+  const sidebarOpen = useStudioStore((s) => s.sidebarOpen);
+  const sidebarTab = useStudioStore((s) => s.sidebarTab);
+  const setSidebarTab = useStudioStore((s) => s.setSidebarTab);
+  const activePreset = useStudioStore((s) => s.activePreset);
+
+  const backdrop = useStudioStore((s) => s.backdrop);
+  const setBackdrop = useStudioStore((s) => s.setBackdrop);
+  const keyLight = useStudioStore((s) => s.keyLight);
+  const updateKeyLight = useStudioStore((s) => s.updateKeyLight);
+  const speedlight = useStudioStore((s) => s.speedlight);
+  const updateSpeedlight = useStudioStore((s) => s.updateSpeedlight);
+  const reflector = useStudioStore((s) => s.reflector);
+  const updateReflector = useStudioStore((s) => s.updateReflector);
+  const subject = useStudioStore((s) => s.subject);
+  const updateSubject = useStudioStore((s) => s.updateSubject);
+  const selectGear = useStudioStore((s) => s.selectGear);
+
+  if (!sidebarOpen) {
+    return null;
+  }
+
+  const tabs: Array<{ id: SidebarTab; label: string; icon: React.ReactNode }> = [
+    { id: 'key', label: 'Key', icon: <Sun className="h-3.5 w-3.5" /> },
+    { id: 'speedlight', label: 'Speed', icon: <Zap className="h-3.5 w-3.5" /> },
+    { id: 'reflector', label: 'Fill', icon: <CircleDot className="h-3.5 w-3.5" /> },
+    { id: 'subject', label: 'Subject', icon: <UserRound className="h-3.5 w-3.5" /> },
+    { id: 'backdrop', label: 'Stage', icon: <Layers className="h-3.5 w-3.5" /> },
+  ];
+
+  const handleTabClick = (id: SidebarTab) => {
+    setSidebarTab(id);
+    if (id === 'key') selectGear('key');
+    else if (id === 'speedlight') selectGear('speedlight');
+    else if (id === 'reflector') selectGear('reflector');
+  };
+
+  const bounce = computeReflectorBounce(keyLight, reflector);
+  const keyDistFt = distanceFromSubjectFt(keyLight.position);
+  const speedDistFt = distanceFromSubjectFt(speedlight.position);
+
+  return (
+    <aside
+      className="flex h-full w-[316px] shrink-0 flex-col border-l border-studio-border bg-studio-panel"
+      data-testid="control-sidebar"
+    >
+      {/* Active Preset Summary Strip */}
+      <div className="border-b border-studio-border/80 bg-[#0f1218] px-3.5 py-2.5">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-studio-accent">
+          Active Setup
+        </div>
+        <div className="mt-0.5 text-xs font-semibold text-zinc-100">
+          {LASH_PRESETS[activePreset].name}
+        </div>
+        <p className="mt-0.5 text-[10.5px] leading-relaxed text-studio-muted">
+          {LASH_PRESETS[activePreset].tagline}
+        </p>
+      </div>
+
+      {/* Category Tabs */}
+      <div className="grid grid-cols-5 border-b border-studio-border bg-studio-bg/70 p-1 gap-0.5">
+        {tabs.map((tab) => {
+          const active = sidebarTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              data-testid={`tab-${tab.id}`}
+              onClick={() => handleTabClick(tab.id)}
+              className={`flex flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium transition ${
+                active
+                  ? 'bg-studio-surface text-amber-200 ring-1 ring-studio-accent/45'
+                  : 'text-zinc-400 hover:bg-studio-surface/60 hover:text-zinc-200'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scrollable Inspector Body */}
+      <div className="studio-scroll flex-1 overflow-y-auto px-3.5 py-3.5 space-y-4">
+        {/* === KEY STROBE + UMBRELLA === */}
+        {sidebarTab === 'key' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+                Strobe + Umbrella (Key)
+              </h2>
+              <span className="rounded bg-studio-bg px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                {keyDistFt.toFixed(2)} ft away
+              </span>
+            </div>
+
+            {/* Modifier Surface Toggle */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">Modifier Surface</div>
+              <div className="grid grid-cols-3 gap-1">
+                {(['shoot-through', 'white-bounce', 'silver-bounce'] as UmbrellaModifier[]).map(
+                  (mod) => {
+                    const active = keyLight.modifier === mod;
+                    return (
+                      <button
+                        key={mod}
+                        type="button"
+                        data-testid={`key-mod-${mod}`}
+                        onClick={() => updateKeyLight({ modifier: mod })}
+                        className={`rounded-md border px-2 py-1.5 text-[10.5px] font-medium transition ${
+                          active
+                            ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
+                            : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {UMBRELLA_OPTICS[mod].label}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+              <p className="text-[10px] text-studio-muted">
+                {UMBRELLA_OPTICS[keyLight.modifier].description}
+              </p>
+            </div>
+
+            <SliderRow
+              label="Strobe Power"
+              valueText={`${Math.round(keyLight.power)}%`}
+              min={0}
+              max={100}
+              value={keyLight.power}
+              onChange={(v) => updateKeyLight({ power: v })}
+            />
+
+            <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Aim & Feathering
+                </span>
+                {keyLight.horizontalFeather !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => updateKeyLight({ horizontalFeather: 0 })}
+                    className="text-[10px] text-sky-400 hover:text-sky-300"
+                  >
+                    Center Feather
+                  </button>
+                )}
+              </div>
+
+              <SliderRow
+                label="Vertical Tilt"
+                valueText={
+                  keyLight.verticalTilt < 0
+                    ? `${Math.abs(keyLight.verticalTilt)}° Down`
+                    : keyLight.verticalTilt > 0
+                      ? `${keyLight.verticalTilt}° Up`
+                      : '0° Level'
+                }
+                min={-60}
+                max={30}
+                value={keyLight.verticalTilt}
+                onChange={(v) => updateKeyLight({ verticalTilt: v })}
+                testId="key-vertical-tilt"
+              />
+
+              <SliderRow
+                label="Horizontal Feather"
+                valueText={
+                  keyLight.horizontalFeather === 0
+                    ? '0° Direct'
+                    : `${keyLight.horizontalFeather > 0 ? '+' : ''}${keyLight.horizontalFeather}°`
+                }
+                min={-30}
+                max={30}
+                value={keyLight.horizontalFeather}
+                onChange={(v) => updateKeyLight({ horizontalFeather: v })}
+                hint="Feather past cheek/eyelids (-30° to +30°) to break specular glare on dewy & deep skin tones."
+                testId="key-horizontal-feather"
+              />
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                3D Position (Feet)
+              </div>
+              <SliderRow
+                label="Left / Right (X)"
+                valueText={`${keyLight.position[0] >= 0 ? '+' : ''}${keyLight.position[0].toFixed(2)} ft`}
+                min={-5.5}
+                max={5.5}
+                step={0.05}
+                value={keyLight.position[0]}
+                onChange={(x) =>
+                  updateKeyLight({ position: [x, keyLight.position[1], keyLight.position[2]] })
+                }
+              />
+              <SliderRow
+                label="Stand Height (Y)"
+                valueText={`${keyLight.position[1].toFixed(2)} ft`}
+                min={2.5}
+                max={8.5}
+                step={0.05}
+                value={keyLight.position[1]}
+                onChange={(y) =>
+                  updateKeyLight({ position: [keyLight.position[0], y, keyLight.position[2]] })
+                }
+              />
+              <SliderRow
+                label="Back / Front (Z)"
+                valueText={`${keyLight.position[2].toFixed(2)} ft`}
+                min={-1.5}
+                max={6.0}
+                step={0.05}
+                value={keyLight.position[2]}
+                onChange={(z) =>
+                  updateKeyLight({ position: [keyLight.position[0], keyLight.position[1], z] })
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* === SPEEDLIGHT (ACCENT / BACKDROP) === */}
+        {sidebarTab === 'speedlight' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+                Speedlight (Accent / BG)
+              </h2>
+              <span className="rounded bg-studio-bg px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                {speedDistFt.toFixed(2)} ft
+              </span>
+            </div>
+
+            <SliderRow
+              label="Flash Power"
+              valueText={`${Math.round(speedlight.power)}%`}
+              min={0}
+              max={100}
+              value={speedlight.power}
+              onChange={(v) => updateSpeedlight({ power: v })}
+            />
+
+            {/* Aim Target Toggle */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">Aim Target</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    ['backdrop', 'Backdrop Sweep'],
+                    ['subject-rim', 'Subject Rim / Lashes'],
+                  ] as Array<[SpeedlightAimMode, string]>
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => updateSpeedlight({ aimMode: mode, aimOffsetYaw: 0, aimOffsetPitch: 0 })}
+                    className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
+                      speedlight.aimMode === mode
+                        ? 'border-sky-400/70 bg-sky-500/20 text-sky-100'
+                        : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Zoom / Beam Width */}
+            <div className="space-y-2 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <SliderRow
+                label="Zoom / Beam Width"
+                valueText={`${Math.round(speedlight.zoomMm)}mm`}
+                min={24}
+                max={105}
+                step={1}
+                value={speedlight.zoomMm}
+                onChange={(v) => updateSpeedlight({ zoomMm: v })}
+                hint="24mm wide flood for backdrop blowout · 105mm tight snoot for cheek & lash-tip rim."
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[24, 50, 85, 105].map((mm) => (
+                  <button
+                    key={mm}
+                    type="button"
+                    onClick={() => updateSpeedlight({ zoomMm: mm })}
+                    className={`rounded border py-1 font-mono text-[10px] transition ${
+                      Math.round(speedlight.zoomMm) === mm
+                        ? 'border-sky-400/60 bg-sky-500/20 text-sky-100'
+                        : 'border-studio-border bg-studio-panel text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {mm}mm
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                3D Position (Feet)
+              </div>
+              <SliderRow
+                label="Left / Right (X)"
+                valueText={`${speedlight.position[0] >= 0 ? '+' : ''}${speedlight.position[0].toFixed(2)} ft`}
+                min={-4.5}
+                max={4.5}
+                step={0.05}
+                value={speedlight.position[0]}
+                onChange={(x) =>
+                  updateSpeedlight({
+                    position: [x, speedlight.position[1], speedlight.position[2]],
+                  })
+                }
+              />
+              <SliderRow
+                label="Stand Height (Y)"
+                valueText={`${speedlight.position[1].toFixed(2)} ft`}
+                min={1.8}
+                max={8.0}
+                step={0.05}
+                value={speedlight.position[1]}
+                onChange={(y) =>
+                  updateSpeedlight({
+                    position: [speedlight.position[0], y, speedlight.position[2]],
+                  })
+                }
+              />
+              <SliderRow
+                label="Back / Front (Z)"
+                valueText={`${speedlight.position[2].toFixed(2)} ft`}
+                min={-3.4}
+                max={3.0}
+                step={0.05}
+                value={speedlight.position[2]}
+                onChange={(z) =>
+                  updateSpeedlight({
+                    position: [speedlight.position[0], speedlight.position[1], z],
+                  })
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* === REFLECTOR (BOUNCE FILL) === */}
+        {sidebarTab === 'reflector' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+                Reflector (Clamshell / Fill)
+              </h2>
+              <span className="rounded bg-studio-bg px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                {bounce.bouncePercent}% Bounce
+              </span>
+            </div>
+
+            {/* Surface Toggle */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">Reflector Surface</div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['off', 'white', 'silver', 'gold'] as ReflectorSurface[]).map((surf) => {
+                  const active = reflector.surface === surf;
+                  const swatchBg =
+                    surf === 'off'
+                      ? '#1f242e'
+                      : surf === 'white'
+                        ? '#f8fafc'
+                        : surf === 'silver'
+                          ? 'linear-gradient(135deg, #f8fafc, #94a3b8)'
+                          : 'linear-gradient(135deg, #fde68a, #b45309)';
+                  return (
+                    <button
+                      key={surf}
+                      type="button"
+                      data-testid={`ref-surface-${surf}`}
+                      onClick={() => updateReflector({ surface: surf })}
+                      className={`flex flex-col items-center gap-1 rounded-md border py-1.5 text-[10.5px] font-medium transition ${
+                        active
+                          ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
+                          : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full border border-white/25"
+                        style={{ background: swatchBg }}
+                      />
+                      <span>{REFLECTOR_PROPS[surf].label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Real-time Linked Bounce Physics Telemetry */}
+            <div className="rounded-lg border border-studio-border/80 bg-studio-bg/70 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="text-studio-muted">Calculated Bounce Output</span>
+                <span className="font-mono font-semibold text-amber-200">
+                  {bounce.bouncePercent}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1e2430]">
+                <div
+                  className="h-full rounded-full transition-all duration-150"
+                  style={{
+                    width: `${bounce.bouncePercent}%`,
+                    backgroundColor:
+                      reflector.surface === 'gold'
+                        ? '#f59e0b'
+                        : reflector.surface === 'silver'
+                          ? '#7dd3fc'
+                          : '#e2e8f0',
+                  }}
+                />
+              </div>
+              <div className="flex justify-between font-mono text-[10px] text-studio-muted">
+                <span>Key→Ref: {bounce.distanceToKeyFt.toFixed(1)} ft</span>
+                <span>Ref→Eye: {bounce.distanceToSubjectFt.toFixed(1)} ft</span>
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                Orientation
+              </div>
+              <SliderRow
+                label="Tilt Angle"
+                valueText={`${reflector.tiltAngle >= 0 ? '+' : ''}${reflector.tiltAngle}° ${
+                  reflector.tiltAngle > 0 ? 'Up' : reflector.tiltAngle < 0 ? 'Down' : ''
+                }`}
+                min={-45}
+                max={80}
+                value={reflector.tiltAngle}
+                onChange={(v) => updateReflector({ tiltAngle: v })}
+              />
+              <SliderRow
+                label="Horizontal Yaw"
+                valueText={`${reflector.yawAngle >= 0 ? '+' : ''}${reflector.yawAngle}°`}
+                min={-90}
+                max={90}
+                value={reflector.yawAngle}
+                onChange={(v) => updateReflector({ yawAngle: v })}
+              />
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                3D Position (Feet)
+              </div>
+              <SliderRow
+                label="Left / Right (X)"
+                valueText={`${reflector.position[0] >= 0 ? '+' : ''}${reflector.position[0].toFixed(2)} ft`}
+                min={-4.0}
+                max={4.0}
+                step={0.05}
+                value={reflector.position[0]}
+                onChange={(x) =>
+                  updateReflector({
+                    position: [x, reflector.position[1], reflector.position[2]],
+                  })
+                }
+              />
+              <SliderRow
+                label="Height (Y)"
+                valueText={`${reflector.position[1].toFixed(2)} ft`}
+                min={2.2}
+                max={6.5}
+                step={0.05}
+                value={reflector.position[1]}
+                onChange={(y) =>
+                  updateReflector({
+                    position: [reflector.position[0], y, reflector.position[2]],
+                  })
+                }
+              />
+              <SliderRow
+                label="Back / Front (Z)"
+                valueText={`${reflector.position[2].toFixed(2)} ft`}
+                min={-0.5}
+                max={4.0}
+                step={0.05}
+                value={reflector.position[2]}
+                onChange={(z) =>
+                  updateReflector({
+                    position: [reflector.position[0], reflector.position[1], z],
+                  })
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {/* === SUBJECT, SKIN, LASHES & POSE === */}
+        {sidebarTab === 'subject' && (
+          <div className="space-y-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+              Beauty Subject & Lashes
+            </h2>
+
+            {/* 4 Skin Tone Presets */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">Skin Tone Preset</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['light', 'medium', 'tan', 'deep'] as SkinToneId[]).map((tone) => {
+                  const p = SKIN_TONE_PRESETS[tone];
+                  const active = subject.skinTone === tone;
+                  return (
+                    <button
+                      key={tone}
+                      type="button"
+                      data-testid={`skin-${tone}`}
+                      onClick={() => updateSubject({ skinTone: tone })}
+                      className={`flex flex-col items-center gap-1 rounded-lg border py-2 text-[10.5px] font-medium transition ${
+                        active
+                          ? 'border-studio-accent bg-studio-accent/20 text-amber-100'
+                          : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <span
+                        className="h-5 w-5 rounded-full border border-white/20 shadow-inner"
+                        style={{ backgroundColor: p.swatch }}
+                      />
+                      <span>{p.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Skin Oil / Roughness Slider */}
+            <SliderRow
+              label="Skin Oil / Specular Glare"
+              valueText={
+                subject.skinOil < 25
+                  ? `${subject.skinOil}% Matte`
+                  : subject.skinOil > 65
+                    ? `${subject.skinOil}% Dewy`
+                    : `${subject.skinOil}% Satin`
+              }
+              min={0}
+              max={100}
+              value={subject.skinOil}
+              onChange={(v) => updateSubject({ skinOil: v })}
+              hint="Preview specular glare on upper eyelids, nose bridge, and cheekbones."
+              testId="skin-oil-slider"
+            />
+
+            {/* Lash Style Toggle */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-medium text-zinc-300">Eyelash Style</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['classic', 'wispy', 'volume'] as LashStyle[]).map((style) => (
+                  <button
+                    key={style}
+                    type="button"
+                    data-testid={`lash-${style}`}
+                    onClick={() => updateSubject({ lashStyle: style })}
+                    className={`rounded-md border py-1.5 text-[11px] font-medium capitalize transition ${
+                      subject.lashStyle === style
+                        ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
+                        : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {style}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Separate Pose Controls: Head Rotation, Chin Tilt, and Eyelid / Downward Gaze */}
+            <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                Head Pose & Lash-Mapping Gaze
+              </div>
+
+              <SliderRow
+                label="Head Rotation (Yaw)"
+                valueText={`${subject.headYaw > 0 ? '+' : ''}${subject.headYaw}°`}
+                min={-45}
+                max={45}
+                value={subject.headYaw}
+                onChange={(v) => updateSubject({ headYaw: v })}
+                testId="head-yaw-slider"
+              />
+
+              <SliderRow
+                label="Chin Tilt (Head Pitch)"
+                valueText={
+                  subject.chinTilt > 0
+                    ? `+${subject.chinTilt}° Lift`
+                    : subject.chinTilt < 0
+                      ? `${subject.chinTilt}° Down`
+                      : '0° Level'
+                }
+                min={-15}
+                max={15}
+                value={subject.chinTilt}
+                onChange={(v) => updateSubject({ chinTilt: v })}
+                testId="chin-tilt-slider"
+              />
+
+              <div className="space-y-2 border-t border-studio-border/70 pt-2.5">
+                <SliderRow
+                  label="Eyelid / Downward Gaze"
+                  valueText={
+                    subject.eyelidClosure <= 5
+                      ? `${subject.eyelidClosure}% Open`
+                      : `${subject.eyelidClosure}% Lowered`
+                  }
+                  min={0}
+                  max={75}
+                  value={subject.eyelidClosure}
+                  onChange={(v) => updateSubject({ eyelidClosure: v })}
+                  hint="Lower upper lid for relaxed lash-mapping & eyelid glare inspection."
+                  testId="eyelid-gaze-slider"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="gaze-open"
+                    onClick={() => updateSubject({ eyelidClosure: 0 })}
+                    className={`rounded-md border py-1 text-[10.5px] font-medium transition ${
+                      subject.eyelidClosure <= 5
+                        ? 'border-sky-400/70 bg-sky-500/20 text-sky-100'
+                        : 'border-studio-border bg-studio-panel text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Open (0%)
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="gaze-relaxed"
+                    onClick={() => updateSubject({ eyelidClosure: 70 })}
+                    className={`rounded-md border py-1 text-[10.5px] font-medium transition ${
+                      subject.eyelidClosure >= 65
+                        ? 'border-sky-400/70 bg-sky-500/20 text-sky-100'
+                        : 'border-studio-border bg-studio-panel text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Relaxed Lid (70%)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* === BACKDROP & STAGE === */}
+        {sidebarTab === 'backdrop' && (
+          <div className="space-y-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
+              Backdrop Sweep & Stage
+            </h2>
+
+            <div className="space-y-2">
+              {(['dark-gray', 'warm-beige', 'pure-white'] as BackdropPresetId[]).map((bdId) => {
+                const bd = BACKDROP_PRESETS[bdId];
+                const active = backdrop === bdId;
+                return (
+                  <button
+                    key={bdId}
+                    type="button"
+                    data-testid={`backdrop-${bdId}`}
+                    onClick={() => setBackdrop(bdId)}
+                    className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition ${
+                      active
+                        ? 'border-studio-accent/70 bg-studio-accent/15 text-amber-100'
+                        : 'border-studio-border bg-studio-bg text-zinc-300 hover:border-zinc-600'
+                    }`}
+                  >
+                    <span
+                      className="h-6 w-6 shrink-0 rounded-md border border-white/20 shadow-inner"
+                      style={{ backgroundColor: bd.swatch }}
+                    />
+                    <div>
+                      <div className="text-xs font-semibold">{bd.label}</div>
+                      <div className="text-[10px] text-studio-muted">
+                        Seamless paper cyclorama · 4.0 ft behind subject
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-lg border border-studio-border/80 bg-studio-bg/60 p-3 text-[11px] leading-relaxed text-studio-muted space-y-1.5">
+              <div className="font-semibold text-zinc-300">Stage Calibration</div>
+              <p>
+                Subject bust is centered at <span className="font-mono text-zinc-200">(0, 0)</span>{' '}
+                with eye level at <span className="font-mono text-zinc-200">4.50 ft</span>, exactly{' '}
+                <span className="font-mono text-amber-200">4.0 ft</span> in front of the backdrop
+                sweep.
+              </p>
+              <p className="text-[10px]">
+                Architecture note: <span className="font-mono text-zinc-300">BeautySubject</span>{' '}
+                supports a drop-in <span className="font-mono text-zinc-300">customGlbUrl</span>{' '}
+                prop to swap the procedural bust for a custom sculpted <span className="font-mono">.glb</span> head.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Persistent Quick Skin Tone Switcher Footer for rapid A/B comparison */}
+      <div className="border-t border-studio-border bg-[#0f1218] px-3.5 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-studio-muted">
+            Quick Skin A/B
+          </span>
+          <div className="flex items-center gap-1.5">
+            {(['light', 'medium', 'tan', 'deep'] as SkinToneId[]).map((tone) => {
+              const p = SKIN_TONE_PRESETS[tone];
+              const active = subject.skinTone === tone;
+              return (
+                <button
+                  key={tone}
+                  type="button"
+                  data-testid={`quick-skin-${tone}`}
+                  onClick={() => updateSubject({ skinTone: tone })}
+                  title={`Skin Tone: ${p.label}`}
+                  className={`h-5 w-5 rounded-full border transition ${
+                    active
+                      ? 'scale-110 border-amber-300 ring-2 ring-amber-400/40'
+                      : 'border-white/20 opacity-75 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: p.swatch }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};

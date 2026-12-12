@@ -52,6 +52,16 @@ function loadAvailableKitFromStorage(): AvailableKitState {
             ? parsed.umbrellaSurfaces.silverBounce
             : DEFAULT_AVAILABLE_KIT.umbrellaSurfaces.silverBounce,
       },
+      beautyDish:
+        typeof parsed.beautyDish === 'boolean'
+          ? parsed.beautyDish
+          : DEFAULT_AVAILABLE_KIT.beautyDish,
+      octabox:
+        typeof parsed.octabox === 'boolean' ? parsed.octabox : DEFAULT_AVAILABLE_KIT.octabox,
+      windowLight:
+        typeof parsed.windowLight === 'boolean'
+          ? parsed.windowLight
+          : DEFAULT_AVAILABLE_KIT.windowLight,
       speedlight:
         typeof parsed.speedlight === 'boolean'
           ? parsed.speedlight

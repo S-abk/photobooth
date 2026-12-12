@@ -72,6 +72,7 @@ const StudioOrbitController: React.FC<{
 
 export const StudioViewport: React.FC = () => {
   const selectedGear = useStudioStore((s) => s.selectedGear);
+  const keyModifier = useStudioStore((s) => s.keyLight.modifier);
   const selectGear = useStudioStore((s) => s.selectGear);
   const gizmoMode = useStudioStore((s) => s.gizmoMode);
   const setGizmoMode = useStudioStore((s) => s.setGizmoMode);
@@ -102,7 +103,13 @@ export const StudioViewport: React.FC = () => {
 
   const gearLabel =
     selectedGear === 'key'
-      ? 'Key Umbrella'
+      ? keyModifier === 'window-light'
+        ? 'Window Light'
+        : keyModifier === 'beauty-dish'
+          ? 'Beauty Dish'
+          : keyModifier === 'octabox'
+            ? '40" Octabox'
+            : 'Key Umbrella'
       : selectedGear === 'speedlight'
         ? 'Speedlight'
         : selectedGear === 'reflector'

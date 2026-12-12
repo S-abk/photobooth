@@ -233,7 +233,7 @@ export const PresetBar: React.FC = () => {
           </div>
           <div className="leading-tight">
             <h1 className="text-xs font-semibold tracking-tight text-zinc-100 sm:text-sm">
-              LumiLash Studio
+              LumiStudio 3D
             </h1>
             <p className="text-[10px] text-studio-muted">
               Portrait &amp; Beauty Lighting Simulator
@@ -258,7 +258,7 @@ export const PresetBar: React.FC = () => {
           >
             <Briefcase className="h-3.5 w-3.5 text-studio-accent" />
             <span>
-              My Kit · {ownedCounts.totalPieces}/3
+              My Kit · {ownedCounts.totalPieces}/{ownedCounts.maxPieces}
             </span>
             {!fullKit && (
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -268,7 +268,7 @@ export const PresetBar: React.FC = () => {
           {myKitDrawerOpen && (
             <div
               data-testid="my-kit-drawer"
-              className="absolute right-0 top-full z-50 mt-1.5 w-[356px] max-w-[92vw] rounded-xl border border-studio-border bg-[#11151d] p-3.5 shadow-2xl space-y-3"
+              className="studio-scroll absolute right-0 top-full z-50 mt-1.5 max-h-[82vh] w-[372px] max-w-[92vw] overflow-y-auto rounded-xl border border-studio-border bg-[#11151d] p-3.5 shadow-2xl space-y-3"
             >
               {/* Drawer Header */}
               <div className="flex items-start justify-between gap-2 border-b border-studio-border/80 pb-2.5">
@@ -369,6 +369,40 @@ export const PresetBar: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {/* Additional Key Light Modifiers & Natural Window Light */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <KitCheckboxRow
+                    compact
+                    label="Beauty Dish"
+                    hint='22" parabolic + deflector'
+                    checked={availableKit.beautyDish}
+                    testId="kit-beauty-dish"
+                    onChange={(checked) =>
+                      updateAvailableKit((kit) => ({ ...kit, beautyDish: checked }))
+                    }
+                  />
+                  <KitCheckboxRow
+                    compact
+                    label="Octabox"
+                    hint='40" recessed softbox'
+                    checked={availableKit.octabox}
+                    testId="kit-octabox"
+                    onChange={(checked) =>
+                      updateAvailableKit((kit) => ({ ...kit, octabox: checked }))
+                    }
+                  />
+                </div>
+
+                <KitCheckboxRow
+                  label="Window Natural Light"
+                  hint="Zero-strobe 5600K vertical daylight window"
+                  checked={availableKit.windowLight}
+                  testId="kit-window-light"
+                  onChange={(checked) =>
+                    updateAvailableKit((kit) => ({ ...kit, windowLight: checked }))
+                  }
+                />
 
                 {/* Speedlight */}
                 <KitCheckboxRow

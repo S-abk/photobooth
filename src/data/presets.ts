@@ -200,6 +200,52 @@ export const STUDIO_PRESETS: Record<PresetId, StudioPresetDefinition> = {
     },
   },
 
+  'beauty-dish-editorial': {
+    id: 'beauty-dish-editorial',
+    category: 'beauty',
+    name: 'Beauty Dish Editorial',
+    shortName: 'Beauty Dish',
+    tagline: '22" parabolic dish + silver chin bounce + 90mm rim',
+    description:
+      '22" Beauty Dish centered high at 3.2 ft (30° down, 85%), Silver Reflector low under chin angled 48° up, rear camera-left 90mm rim speedlight at 20% on Dark Gray backdrop.',
+    snapshot: {
+      backdrop: 'dark-gray',
+      keyLight: {
+        power: 85,
+        position: [0, 6.1, 2.77], // Exact 3.20 ft from (0, 4.5, 0), 30 deg down
+        verticalTilt: -30,
+        horizontalFeather: 0,
+        modifier: 'beauty-dish',
+      },
+      speedlight: {
+        power: 20,
+        position: [-2.05, 5.15, -2.1],
+        aimMode: 'subject-rim',
+        zoomMm: 90,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'silver',
+        position: [0, 3.22, 1.45],
+        tiltAngle: 48,
+        yawAngle: 0,
+      },
+      subjectPose: {
+        headYaw: 0,
+        chinTilt: 3,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0,
+        showGuides: false,
+      },
+    },
+  },
+
   'bright-high-key': {
     id: 'bright-high-key',
     category: 'beauty',
@@ -476,11 +522,58 @@ export const STUDIO_PRESETS: Record<PresetId, StudioPresetDefinition> = {
       },
     },
   },
+
+  'window-natural-light': {
+    id: 'window-natural-light',
+    category: 'portrait',
+    name: 'Window Natural Light',
+    shortName: 'Window Light',
+    tagline: 'Zero-strobe 60° daylight window + camera-left white fill',
+    description:
+      'Large 5600K vertical studio window 60° camera-right (4.0 ft, 80%), White Reflector camera-left at 2.5 ft, Speedlight Off (0%), Warm Beige backdrop — requires zero strobes.',
+    snapshot: {
+      backdrop: 'warm-beige',
+      keyLight: {
+        power: 80,
+        position: [3.46, 4.75, 2.0], // Exact 4.00 ft at 60 deg camera-right
+        verticalTilt: -10,
+        horizontalFeather: 0,
+        modifier: 'window-light',
+      },
+      speedlight: {
+        power: 0,
+        position: [0, 3.65, -1.6],
+        aimMode: 'backdrop',
+        zoomMm: 50,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'white',
+        position: [-2.22, 4.35, 1.15], // 2.50 ft camera-left
+        tiltAngle: 8,
+        yawAngle: 62,
+      },
+      subjectPose: {
+        headYaw: 18,
+        chinTilt: 2,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0.1,
+        showGuides: false,
+      },
+    },
+  },
 };
 
 export const BEAUTY_PRESET_ORDER: PresetId[] = [
   'classic-clamshell',
   'sculpted-45-rim',
+  'beauty-dish-editorial',
   'bright-high-key',
   'one-light-feathered-beauty',
 ];
@@ -490,6 +583,7 @@ export const PORTRAIT_PRESET_ORDER: PresetId[] = [
   'loop-headshot',
   'dramatic-split-rim',
   'one-light-reflector-clamshell',
+  'window-natural-light',
 ];
 
 export const ALL_PRESET_ORDER: PresetId[] = [...BEAUTY_PRESET_ORDER, ...PORTRAIT_PRESET_ORDER];

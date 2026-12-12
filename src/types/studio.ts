@@ -1,7 +1,15 @@
 export type BackdropPresetId = 'dark-gray' | 'warm-beige' | 'pure-white';
 export type SkinToneId = 'light' | 'medium' | 'tan' | 'deep';
 export type LashStyle = 'classic' | 'wispy' | 'volume';
-export type UmbrellaModifier = 'shoot-through' | 'white-bounce' | 'silver-bounce';
+export type KeyLightModifier =
+  | 'shoot-through'
+  | 'white-bounce'
+  | 'silver-bounce'
+  | 'beauty-dish'
+  | 'octabox'
+  | 'window-light';
+/** Backwards-compatible alias */
+export type UmbrellaModifier = KeyLightModifier;
 export type SpeedlightAimMode = 'backdrop' | 'subject-rim';
 export type ReflectorSurface = 'off' | 'white' | 'silver' | 'gold';
 export type FocalLengthMm = 35 | 50 | 85 | 105;
@@ -11,12 +19,14 @@ export type PresetCategory = 'beauty' | 'portrait';
 export type PresetId =
   | 'classic-clamshell'
   | 'sculpted-45-rim'
+  | 'beauty-dish-editorial'
   | 'bright-high-key'
   | 'one-light-feathered-beauty'
   | 'rembrandt-portrait'
   | 'loop-headshot'
   | 'dramatic-split-rim'
-  | 'one-light-reflector-clamshell';
+  | 'one-light-reflector-clamshell'
+  | 'window-natural-light';
 export type SelectableGearId = 'key' | 'speedlight' | 'reflector' | 'camera' | null;
 export type GizmoMode = 'translate' | 'rotate';
 export type SidebarTab = 'key' | 'speedlight' | 'reflector' | 'subject' | 'backdrop';
@@ -100,6 +110,9 @@ export interface AvailableKitState {
     whiteBounce: boolean;
     silverBounce: boolean;
   };
+  beautyDish: boolean;
+  octabox: boolean;
+  windowLight: boolean;
   speedlight: boolean;
   reflector: boolean;
   reflectorSurfaces: {

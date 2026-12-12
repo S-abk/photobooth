@@ -22,7 +22,9 @@ export interface UmbrellaOptics {
   color: string;
   specularBoost: number;
   bounceTransmission: number;
+  shadowRadius: number;
   label: string;
+  shortLabel: string;
   description: string;
 }
 
@@ -38,7 +40,9 @@ export const UMBRELLA_OPTICS: Record<UmbrellaModifier, UmbrellaOptics> = {
     color: '#fffbf5',
     specularBoost: 0.72,
     bounceTransmission: 0.85,
+    shadowRadius: 5.0,
     label: 'Shoot-Through',
+    shortLabel: 'Shoot-Thru',
     description: 'Widest wrap, ultra-soft shadows, lowest specular glare',
   },
   'white-bounce': {
@@ -52,7 +56,9 @@ export const UMBRELLA_OPTICS: Record<UmbrellaModifier, UmbrellaOptics> = {
     color: '#ffffff',
     specularBoost: 1.0,
     bounceTransmission: 1.0,
+    shadowRadius: 3.2,
     label: 'White Bounce',
+    shortLabel: 'White UMB',
     description: 'Balanced beauty softness with crisp round catchlights',
   },
   'silver-bounce': {
@@ -66,10 +72,65 @@ export const UMBRELLA_OPTICS: Record<UmbrellaModifier, UmbrellaOptics> = {
     color: '#f7fbff',
     specularBoost: 1.48,
     bounceTransmission: 1.25,
+    shadowRadius: 1.6,
     label: 'Silver Bounce',
+    shortLabel: 'Silver UMB',
     description: 'Tight directional punch, deeper contrast, bright speculars',
   },
+  'beauty-dish': {
+    spotAngleRad: THREE.MathUtils.degToRad(30),
+    penumbra: 0.52,
+    spotIntensityScale: 1.34,
+    rectWidth: 1.62,
+    rectHeight: 1.62,
+    rectIntensityScale: 0.94,
+    emissiveIntensity: 5.4,
+    color: '#fffcf7',
+    specularBoost: 1.36,
+    bounceTransmission: 1.16,
+    shadowRadius: 2.1,
+    label: 'Beauty Dish',
+    shortLabel: 'Beauty Dish',
+    description:
+      '22" shallow parabolic dish + center deflector · sculpted cheekbones, crisp contrast & deflector-ring catchlight',
+  },
+  octabox: {
+    spotAngleRad: THREE.MathUtils.degToRad(36),
+    penumbra: 0.94,
+    spotIntensityScale: 0.92,
+    rectWidth: 2.85,
+    rectHeight: 2.85,
+    rectIntensityScale: 1.34,
+    emissiveIntensity: 4.2,
+    color: '#fffdfb',
+    specularBoost: 0.84,
+    bounceTransmission: 1.04,
+    shadowRadius: 4.6,
+    label: 'Octabox',
+    shortLabel: '40" Octabox',
+    description:
+      '40" recessed octagonal softbox · velvety wrap with tighter side spill than shoot-through & octagonal catchlight',
+  },
+  'window-light': {
+    spotAngleRad: THREE.MathUtils.degToRad(48),
+    penumbra: 0.96,
+    spotIntensityScale: 0.78,
+    rectWidth: 3.5,
+    rectHeight: 5.5,
+    rectIntensityScale: 1.38,
+    emissiveIntensity: 3.6,
+    color: '#f3f8ff',
+    specularBoost: 0.78,
+    bounceTransmission: 0.94,
+    shadowRadius: 5.5,
+    label: 'Window Light',
+    shortLabel: 'Window Light',
+    description:
+      '3.5 × 5.5 ft 5600K studio daylight window · zero-strobe natural directional falloff & paned catchlight',
+  },
 };
+
+export const KEY_MODIFIER_OPTICS = UMBRELLA_OPTICS;
 
 export const REFLECTOR_PROPS: Record<
   ReflectorSurface,

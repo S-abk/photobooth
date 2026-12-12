@@ -59,7 +59,7 @@ export const WebGLFallbackView: React.FC<WebGLFallbackProps> = ({ mode, reason }
                 3D Studio View Unavailable (WebGL Disabled)
               </h2>
               <p className="text-[11px] leading-relaxed text-studio-muted">
-                WebGL is unavailable on this browser or GPU. You can still explore all 8 presets,
+                WebGL is unavailable on this browser or GPU. You can still explore all 10 presets,
                 customize My Kit, adjust lighting &amp; subject controls, inspect gear distances on
                 the interactive 2D Floorplan below, and export JSON setup cards.
               </p>
@@ -106,8 +106,11 @@ export const WebGLFallbackView: React.FC<WebGLFallbackProps> = ({ mode, reason }
             <span className="text-zinc-200">{BACKDROP_PRESETS[backdrop].label} (4.0 ft)</span>
           </div>
           <div className="flex justify-between py-1.5">
-            <span className="text-studio-muted">Key Umbrella</span>
-            <span className={strobeOwned ? 'text-zinc-200' : 'text-zinc-500'}>
+            <span className="text-studio-muted">Key Light</span>
+            <span
+              className={strobeOwned ? 'text-zinc-200' : 'text-zinc-500'}
+              data-testid="fallback-key-telemetry"
+            >
               {strobeOwned
                 ? `${UMBRELLA_OPTICS[keyLight.modifier].label} · ${Math.round(keyLight.power)}% · ${distanceFromSubjectFt(keyLight.position).toFixed(1)} ft`
                 : '0% · Not in My Kit'}

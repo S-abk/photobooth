@@ -2,6 +2,7 @@ import { BACKDROP_PRESETS, STUDIO_PRESETS, SUBJECT_EYE_Y, SUBJECT_EYE_Z } from '
 import type {
   AvailableKitState,
   BackdropPresetId,
+  KeyLightModifier,
   KeyLightState,
   KitMatchStatus,
   PresetId,
@@ -9,7 +10,6 @@ import type {
   ReflectorState,
   ReflectorSurface,
   SpeedlightState,
-  UmbrellaModifier,
   Vec3,
 } from '../types/studio';
 import { REFLECTOR_PROPS, UMBRELLA_OPTICS } from './lightingPhysics';
@@ -23,6 +23,9 @@ export const DEFAULT_AVAILABLE_KIT: AvailableKitState = {
     whiteBounce: true,
     silverBounce: true,
   },
+  beautyDish: true,
+  octabox: true,
+  windowLight: true,
   speedlight: true,
   reflector: true,
   reflectorSurfaces: {
@@ -41,6 +44,9 @@ export function cloneDefaultKit(): AvailableKitState {
   return {
     strobeUmbrella: DEFAULT_AVAILABLE_KIT.strobeUmbrella,
     umbrellaSurfaces: { ...DEFAULT_AVAILABLE_KIT.umbrellaSurfaces },
+    beautyDish: DEFAULT_AVAILABLE_KIT.beautyDish,
+    octabox: DEFAULT_AVAILABLE_KIT.octabox,
+    windowLight: DEFAULT_AVAILABLE_KIT.windowLight,
     speedlight: DEFAULT_AVAILABLE_KIT.speedlight,
     reflector: DEFAULT_AVAILABLE_KIT.reflector,
     reflectorSurfaces: { ...DEFAULT_AVAILABLE_KIT.reflectorSurfaces },
@@ -54,6 +60,9 @@ export function isFullKit(kit: AvailableKitState): boolean {
     kit.umbrellaSurfaces.shootThrough &&
     kit.umbrellaSurfaces.whiteBounce &&
     kit.umbrellaSurfaces.silverBounce &&
+    kit.beautyDish &&
+    kit.octabox &&
+    kit.windowLight &&
     kit.speedlight &&
     kit.reflector &&
     kit.reflectorSurfaces.white &&
@@ -65,25 +74,56 @@ export function isFullKit(kit: AvailableKitState): boolean {
   );
 }
 
-export function getOwnedUmbrellaSurfaces(kit: AvailableKitState): UmbrellaModifier[] {
+export function getOwnedUmbrellaSurfaces(
+  kit: AvailableKitState
+): Array<'shoot-through' | 'white-bounce' | 'silver-bounce'> {
   if (!kit.strobeUmbrella) return [];
-  const list: UmbrellaModifier[] = [];
+  const list: Array<'shoot-through' | 'white-bounce' | 'silver-bounce'> = [];
   if (kit.umbrellaSurfaces.shootThrough) list.push('shoot-through');
   if (kit.umbrellaSurfaces.whiteBounce) list.push('white-bounce');
   if (kit.umbrellaSurfaces.silverBounce) list.push('silver-bounce');
   return list;
 }
 
-export function isStrobeOwned(kit: AvailableKitState): boolean {
+export function getOwnedStrobeModifiers(kit: AvailableKitState): KeyLightModifier[] {
+  const list: KeyLightModifier[] = [...getOwnedUmbrellaSurfaces(kit)];
+  if (kit.beautyDish) list.push('beauty-dish');
+  if (kit.octabox) list.push('octabox');
+  return list;
+}
+
+export function getOwnedKeyModifiers(kit: AvailableKitState): KeyLightModifier[] {
+  const list = getOwnedStrobeModifiers(kit);
+  if (kit.windowLight) list.push('window-light');
+  return list;
+}
+
+export function isStrobeUmbrellaOwned(kit: AvailableKitState): boolean {
   return kit.strobeUmbrella && getOwnedUmbrellaSurfaces(kit).length > 0;
 }
 
-export function hasUmbrellaModifier(kit: AvailableKitState, modifier: UmbrellaModifier): boolean {
+/** Returns true if ANY key light source (Strobe + Umbrella, Beauty Dish, Octabox, or Window Light) is owned. */
+export function isAnyKeyLightOwned(kit: AvailableKitState): boolean {
+  return getOwnedKeyModifiers(kit).length > 0;
+}
+
+/** Backwards-compatible alias used by scene/floorplan/store to determine whether a key light source exists. */
+export function isStrobeOwned(kit: AvailableKitState): boolean {
+  return isAnyKeyLightOwned(kit);
+}
+
+export function hasKeyModifier(kit: AvailableKitState, modifier: KeyLightModifier): boolean {
+  if (modifier === 'beauty-dish') return kit.beautyDish;
+  if (modifier === 'octabox') return kit.octabox;
+  if (modifier === 'window-light') return kit.windowLight;
   if (!kit.strobeUmbrella) return false;
   if (modifier === 'shoot-through') return kit.umbrellaSurfaces.shootThrough;
   if (modifier === 'white-bounce') return kit.umbrellaSurfaces.whiteBounce;
   return kit.umbrellaSurfaces.silverBounce;
 }
+
+/** Backwards-compatible alias */
+export const hasUmbrellaModifier = hasKeyModifier;
 
 export function getOwnedReflectorSurfaces(
   kit: AvailableKitState
@@ -125,13 +165,18 @@ export function hasBackdrop(kit: AvailableKitState, backdrop: BackdropPresetId):
 export function countOwnedGearPieces(kit: AvailableKitState): {
   lights: number;
   totalPieces: number;
+  maxPieces: number;
 } {
-  const strobe = isStrobeOwned(kit) ? 1 : 0;
+  const umbrella = isStrobeUmbrellaOwned(kit) ? 1 : 0;
+  const dish = kit.beautyDish ? 1 : 0;
+  const octa = kit.octabox ? 1 : 0;
+  const windowSrc = kit.windowLight ? 1 : 0;
   const speed = kit.speedlight ? 1 : 0;
   const ref = isReflectorOwned(kit) ? 1 : 0;
   return {
-    lights: strobe + speed,
-    totalPieces: strobe + speed + ref,
+    lights: umbrella + dish + octa + windowSrc + speed,
+    totalPieces: umbrella + dish + octa + windowSrc + speed + ref,
+    maxPieces: 6,
   };
 }
 
@@ -139,11 +184,12 @@ export function formatKitSummaryText(kit: AvailableKitState): string {
   const parts: string[] = [];
   const umbrellas = getOwnedUmbrellaSurfaces(kit).map((m) => UMBRELLA_OPTICS[m].label);
   if (umbrellas.length > 0) {
-    parts.push(`Strobe (${umbrellas.join('/')})`);
+    parts.push(`Umbrella (${umbrellas.join('/')})`);
   }
-  if (kit.speedlight) {
-    parts.push('Speedlight');
-  }
+  if (kit.beautyDish) parts.push('Beauty Dish');
+  if (kit.octabox) parts.push('Octabox');
+  if (kit.windowLight) parts.push('Window Light');
+  if (kit.speedlight) parts.push('Speedlight');
   const refs = getOwnedReflectorSurfaces(kit).map((s) => REFLECTOR_PROPS[s].label);
   if (refs.length > 0) {
     parts.push(`Reflector (${refs.join('/')})`);
@@ -184,14 +230,17 @@ function nudgeReflectorDistance(position: Vec3, deltaFt: number): Vec3 {
   ];
 }
 
-function pickUmbrellaSubstitute(
-  desired: UmbrellaModifier,
-  owned: UmbrellaModifier[]
-): UmbrellaModifier | null {
-  const preference: Record<UmbrellaModifier, UmbrellaModifier[]> = {
-    'silver-bounce': ['white-bounce', 'shoot-through'],
-    'white-bounce': ['shoot-through', 'silver-bounce'],
-    'shoot-through': ['white-bounce', 'silver-bounce'],
+function pickKeyModifierSubstitute(
+  desired: KeyLightModifier,
+  owned: KeyLightModifier[]
+): KeyLightModifier | null {
+  const preference: Record<KeyLightModifier, KeyLightModifier[]> = {
+    'beauty-dish': ['silver-bounce', 'white-bounce', 'octabox', 'shoot-through', 'window-light'],
+    octabox: ['shoot-through', 'white-bounce', 'window-light', 'beauty-dish', 'silver-bounce'],
+    'window-light': ['octabox', 'shoot-through', 'white-bounce', 'beauty-dish', 'silver-bounce'],
+    'silver-bounce': ['beauty-dish', 'white-bounce', 'octabox', 'shoot-through', 'window-light'],
+    'white-bounce': ['octabox', 'shoot-through', 'beauty-dish', 'silver-bounce', 'window-light'],
+    'shoot-through': ['octabox', 'white-bounce', 'window-light', 'beauty-dish', 'silver-bounce'],
   };
   for (const candidate of preference[desired]) {
     if (owned.includes(candidate)) return candidate;
@@ -232,11 +281,17 @@ function pickBackdropSubstitute(
   return owned[0] ?? null;
 }
 
+function formatKeyModifierDisplayName(mod: KeyLightModifier): string {
+  if (mod === 'beauty-dish') return 'Beauty Dish';
+  if (mod === 'octabox') return 'Octabox';
+  if (mod === 'window-light') return 'Window Light';
+  return `${UMBRELLA_OPTICS[mod].label} Umbrella`;
+}
+
 /**
  * Evaluates a studio preset against the photographer's owned equipment (`availableKit`).
- * Returns compatibility status (`ready` | `adapted` | `missing-key`), missing items list,
- * concise on-set adaptation notes, and an adapted rig snapshot with unowned gear disabled
- * and owned surfaces substituted + compensated.
+ * Supports full strobe kits, partial modifiers (Beauty Dish, Octabox, Umbrellas),
+ * and zero-strobe Window Natural Light workflows.
  */
 export function evaluatePresetForKit(
   presetId: PresetId,
@@ -264,45 +319,133 @@ export function evaluatePresetForKit(
   let isAdapted = false;
 
   const isHighKey = presetId === 'bright-high-key';
+  const isHardSplit = presetId === 'dramatic-split-rim';
 
-  // 1. Key Strobe + Umbrella evaluation (required for every preset)
-  const ownedUmbrellas = getOwnedUmbrellaSurfaces(kit);
-  if (!kit.strobeUmbrella || ownedUmbrellas.length === 0) {
+  // 1. Key Light & Modifier evaluation
+  const desiredMod = preset.keyLight.modifier;
+  const ownedKeyMods = getOwnedKeyModifiers(kit);
+  const ownedStrobeMods = getOwnedStrobeModifiers(kit);
+
+  if (ownedKeyMods.length === 0) {
     isMissingKey = true;
-    missingItems.push(kit.strobeUmbrella ? 'Umbrella Surface' : 'Key Strobe + Umbrella');
+    missingItems.push(formatKeyModifierDisplayName(desiredMod));
     keyLight.power = 0;
     adaptationNotes.push(
-      'Key Strobe + Umbrella is required as the primary light — enable a strobe and umbrella surface in My Kit.'
+      'No key light source enabled in My Kit — enable a Strobe modifier or Window Natural Light.'
     );
-  } else if (!hasUmbrellaModifier(kit, preset.keyLight.modifier)) {
-    const desiredLabel = UMBRELLA_OPTICS[preset.keyLight.modifier].label;
-    missingItems.push(`${desiredLabel} Umbrella`);
-    const sub = pickUmbrellaSubstitute(preset.keyLight.modifier, ownedUmbrellas);
+  } else if (isHardSplit && ownedStrobeMods.length === 0) {
+    // Hard 90° silver split contrast requires a directional strobe shaper, not a large soft window
+    isMissingKey = true;
+    missingItems.push('Directional Strobe (Silver Umbrella / Beauty Dish)');
+    keyLight.modifier = 'window-light';
+    keyLight.power = 0;
+    adaptationNotes.push(
+      'Dramatic Split + Rim needs a directional strobe modifier for crisp 90° split contrast — enable a strobe in My Kit.'
+    );
+  } else if (!hasKeyModifier(kit, desiredMod)) {
+    const desiredName = formatKeyModifierDisplayName(desiredMod);
+    missingItems.push(desiredName);
+    const sub = pickKeyModifierSubstitute(desiredMod, ownedKeyMods);
+
     if (sub) {
       isAdapted = true;
       keyLight.modifier = sub;
-      const subLabel = UMBRELLA_OPTICS[sub].label;
+      const subName = formatKeyModifierDisplayName(sub);
 
-      if (preset.keyLight.modifier === 'silver-bounce') {
-        const delta = sub === 'white-bounce' ? 8 : 12;
+      if (desiredMod === 'beauty-dish') {
+        if (sub === 'silver-bounce') {
+          adaptationNotes.push(
+            'Beauty Dish unavailable — switched to Silver Bounce umbrella for comparable punch with slightly wider spill.'
+          );
+        } else if (sub === 'white-bounce') {
+          keyLight.power = clamp(keyLight.power + 5, 0, 100);
+          adaptationNotes.push(
+            'Beauty Dish unavailable — switched to White Bounce umbrella (+5% power); expect softer cheekbone falloff and broader spill.'
+          );
+        } else if (sub === 'octabox') {
+          keyLight.power = clamp(keyLight.power + 6, 0, 100);
+          adaptationNotes.push(
+            'Beauty Dish unavailable — switched to 40" Octabox (+6% power) for velvety soft wrap and controlled side spill.'
+          );
+        } else if (sub === 'shoot-through') {
+          keyLight.power = clamp(keyLight.power + 8, 0, 100);
+          adaptationNotes.push(
+            'Beauty Dish unavailable — switched to Shoot-Through umbrella (+8% power); expect noticeably softer shadows and wider room spill.'
+          );
+        } else {
+          // window-light fallback in zero-strobe kit
+          keyLight.power = clamp(keyLight.power + 5, 0, 100);
+          keyLight.position = [2.6, 4.75, 2.6];
+          keyLight.verticalTilt = -12;
+          adaptationNotes.push(
+            'No strobe in My Kit — adapted Beauty Dish setup to Window Natural Light for softer, natural directional falloff.'
+          );
+        }
+      } else if (desiredMod === 'octabox') {
+        if (sub === 'shoot-through') {
+          adaptationNotes.push(
+            'Octabox unavailable — switched to Shoot-Through umbrella for similar softness (watch for wider side spill).'
+          );
+        } else if (sub === 'white-bounce') {
+          adaptationNotes.push(
+            'Octabox unavailable — switched to White Bounce umbrella for slightly crisper wrap and round catchlights.'
+          );
+        } else if (sub === 'window-light') {
+          adaptationNotes.push(
+            'No strobe in My Kit — adapted Octabox to Window Natural Light for broad, soft 5600K wrap.'
+          );
+        } else {
+          keyLight.power = clamp(keyLight.power - 5, 10, 100);
+          adaptationNotes.push(
+            `Octabox unavailable — switched to ${subName} (-5% power) for tighter directional contrast.`
+          );
+        }
+      } else if (desiredMod === 'window-light') {
+        if (sub === 'octabox' || sub === 'shoot-through') {
+          adaptationNotes.push(
+            `Window Light unavailable — switched to ${subName} to mimic broad, soft natural window wrap.`
+          );
+        } else {
+          adaptationNotes.push(
+            `Window Light unavailable — switched to ${subName}; step modifier back slightly to soften shadow transitions.`
+          );
+        }
+      } else if (sub === 'window-light') {
+        // Zero-strobe photographer adapting a strobe umbrella preset to Window Natural Light
+        const isCentered = Math.abs(keyLight.position[0]) < 0.6;
+        keyLight.position = isCentered
+          ? [2.1, 4.75, 2.8]
+          : [round2(clamp(keyLight.position[0] * 1.15, -4.2, 4.2)), 4.75, round2(Math.max(1.6, keyLight.position[2]))];
+        keyLight.verticalTilt = -10;
+        adaptationNotes.push(
+          `No strobe in My Kit — adapted ${desiredName} to Window Natural Light for soft, zero-strobe directional wrap.`
+        );
+      } else if (desiredMod === 'silver-bounce') {
+        const delta = sub === 'beauty-dish' ? 2 : sub === 'white-bounce' ? 8 : 10;
         keyLight.power = clamp(keyLight.power + delta, 0, 100);
         adaptationNotes.push(
-          `Switched ${desiredLabel} umbrella to ${subLabel} and boosted key power +${delta}% to preserve contrast.`
+          `Switched Silver Bounce umbrella to ${subName} (+${delta}% power) to preserve directional punch.`
         );
-      } else if (preset.keyLight.modifier === 'white-bounce' && sub === 'shoot-through') {
-        keyLight.power = clamp(keyLight.power + 5, 0, 100);
-        adaptationNotes.push(
-          `Switched ${desiredLabel} umbrella to ${subLabel} and nudged key power +5% for silky soft wrap.`
-        );
-      } else if (preset.keyLight.modifier === 'white-bounce' && sub === 'silver-bounce') {
-        keyLight.power = clamp(keyLight.power - 6, 10, 100);
-        adaptationNotes.push(
-          `Switched ${desiredLabel} umbrella to ${subLabel} and trimmed key power -6% to tame specular highlights.`
-        );
+      } else if (desiredMod === 'white-bounce') {
+        if (sub === 'octabox') {
+          adaptationNotes.push(
+            'Switched White Bounce umbrella to 40" Octabox for silkier wrap with tighter side spill.'
+          );
+        } else if (sub === 'shoot-through') {
+          keyLight.power = clamp(keyLight.power + 5, 0, 100);
+          adaptationNotes.push(
+            'Switched White Bounce umbrella to Shoot-Through (+5% power) for ultra-soft wrap with wider spill.'
+          );
+        } else {
+          keyLight.power = clamp(keyLight.power - 5, 10, 100);
+          adaptationNotes.push(
+            `Switched White Bounce umbrella to ${subName} (-5% power) to tame specular highlights.`
+          );
+        }
       } else {
         keyLight.power = clamp(keyLight.power - 5, 10, 100);
         adaptationNotes.push(
-          `Switched ${desiredLabel} umbrella to ${subLabel} and trimmed key power -5% to keep shadows soft.`
+          `Switched ${desiredName} to ${subName} (-5% power) to keep shadows soft and spill controlled.`
         );
       }
     }

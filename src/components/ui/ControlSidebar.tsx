@@ -30,10 +30,10 @@ import {
 import {
   evaluatePresetForKit,
   hasBackdrop,
+  hasKeyModifier,
   hasReflectorSurface,
-  hasUmbrellaModifier,
+  isAnyKeyLightOwned,
   isReflectorOwned,
-  isStrobeOwned,
 } from '../../utils/kitMatcher';
 
 interface SliderRowProps {
@@ -138,7 +138,7 @@ export const ControlSidebar: React.FC = () => {
   const activePresetDef = STUDIO_PRESETS[activePreset];
   const hasCustomGlb = Boolean(customSubject.url);
   const kitEvaluation = evaluatePresetForKit(activePreset, availableKit);
-  const strobeOwned = isStrobeOwned(availableKit);
+  const strobeOwned = isAnyKeyLightOwned(availableKit);
   const reflectorOwned = isReflectorOwned(availableKit);
 
   return (
@@ -211,12 +211,14 @@ export const ControlSidebar: React.FC = () => {
 
       {/* Scrollable Inspector Body */}
       <div className="studio-scroll flex-1 overflow-y-auto px-3.5 py-3.5 space-y-4">
-        {/* === KEY STROBE + UMBRELLA === */}
+        {/* === KEY LIGHT & MODIFIER === */}
         {sidebarTab === 'key' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
-                Strobe + Umbrella (Key)
+                {keyLight.modifier === 'window-light'
+                  ? 'Window Natural Light (Key)'
+                  : 'Key Light & Modifier'}
               </h2>
               <span className="rounded bg-studio-bg px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
                 {keyDistFt.toFixed(2)} ft away
@@ -225,7 +227,7 @@ export const ControlSidebar: React.FC = () => {
 
             {!strobeOwned && (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[10.5px] text-rose-200">
-                <span>Disabled in My Kit</span>
+                <span>No key light enabled in My Kit</span>
                 <button
                   type="button"
                   onClick={() => setMyKitDrawerOpen(true)}
@@ -237,45 +239,61 @@ export const ControlSidebar: React.FC = () => {
             )}
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-zinc-300">Modifier Surface</div>
-              <div className="grid grid-cols-3 gap-1">
-                {(['shoot-through', 'white-bounce', 'silver-bounce'] as UmbrellaModifier[]).map(
-                  (mod) => {
-                    const active = keyLight.modifier === mod;
-                    const inKit = hasUmbrellaModifier(availableKit, mod);
-                    return (
-                      <button
-                        key={mod}
-                        type="button"
-                        data-testid={`key-mod-${mod}`}
-                        onClick={() => updateKeyLight({ modifier: mod })}
-                        title={inKit ? UMBRELLA_OPTICS[mod].description : 'Not checked in My Kit'}
-                        className={`rounded-md border px-2 py-1.5 text-[10.5px] font-medium transition ${
-                          active
-                            ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
-                            : inKit
-                              ? 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
-                              : 'border-studio-border/50 bg-studio-bg/40 text-zinc-600 hover:text-zinc-400'
-                        }`}
-                      >
-                        {UMBRELLA_OPTICS[mod].label}
-                      </button>
-                    );
-                  }
-                )}
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-medium text-zinc-300">Light Source / Modifier</span>
+                <span className="font-mono text-[10px] text-studio-muted">
+                  {UMBRELLA_OPTICS[keyLight.modifier].label}
+                </span>
               </div>
-              <p className="text-[10px] text-studio-muted">
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    'shoot-through',
+                    'white-bounce',
+                    'silver-bounce',
+                    'beauty-dish',
+                    'octabox',
+                    'window-light',
+                  ] as UmbrellaModifier[]
+                ).map((mod) => {
+                  const active = keyLight.modifier === mod;
+                  const inKit = hasKeyModifier(availableKit, mod);
+                  const isWin = mod === 'window-light';
+                  return (
+                    <button
+                      key={mod}
+                      type="button"
+                      data-testid={`key-mod-${mod}`}
+                      onClick={() => updateKeyLight({ modifier: mod })}
+                      title={inKit ? UMBRELLA_OPTICS[mod].description : 'Not checked in My Kit'}
+                      className={`rounded-md border px-1.5 py-1.5 text-[10px] font-medium transition ${
+                        active
+                          ? isWin
+                            ? 'border-sky-400/70 bg-sky-500/20 text-sky-100'
+                            : 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
+                          : inKit
+                            ? 'border-studio-border bg-studio-bg text-zinc-300 hover:text-zinc-100'
+                            : 'border-studio-border/50 bg-studio-bg/40 text-zinc-600 hover:text-zinc-400'
+                      }`}
+                    >
+                      {UMBRELLA_OPTICS[mod].shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] leading-snug text-studio-muted">
                 {UMBRELLA_OPTICS[keyLight.modifier].description}
               </p>
             </div>
 
             <SliderRow
-              label="Strobe Power"
+              label={keyLight.modifier === 'window-light' ? 'Daylight Intensity' : 'Strobe Power'}
               valueText={`${Math.round(keyLight.power)}%`}
               min={0}
               max={100}
               value={keyLight.power}
               onChange={(v) => updateKeyLight({ power: v })}
+              testId="key-power-slider"
             />
 
             <div className="space-y-3 rounded-lg border border-studio-border/80 bg-studio-bg/60 p-2.5">
@@ -994,7 +1012,7 @@ export const ControlSidebar: React.FC = () => {
                 Tip: Drag and drop any custom <span className="font-mono text-zinc-300">.glb</span>{' '}
                 or <span className="font-mono text-zinc-300">.gltf</span> portrait bust in the{' '}
                 <span className="text-zinc-200">Subject</span> tab to test real client or scanned
-                models under all 8 lighting setups.
+                models under all 10 lighting setups.
               </p>
             </div>
           </div>

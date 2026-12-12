@@ -77,14 +77,36 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
   };
 
   const keyOptics = UMBRELLA_OPTICS[keyLight.modifier];
+  const isWindowLight = keyLight.modifier === 'window-light';
+  const isOctabox = keyLight.modifier === 'octabox';
+  const isBeautyDish = keyLight.modifier === 'beauty-dish';
+
   const keyWedge = buildWedgePath(
     keyLight.position[0],
     keyLight.position[2],
     keyAim.forward.x,
     keyAim.forward.z,
     keyOptics.spotAngleRad * 0.72,
-    3.6
+    isWindowLight ? 4.2 : 3.6
   );
+
+  // Window edge endpoints (3.5 ft wide flat architectural window perpendicular to key aim in XZ)
+  const keyDirLenXZ = Math.hypot(keyAim.forward.x, keyAim.forward.z) || 1;
+  const kxPerp = -keyAim.forward.z / keyDirLenXZ;
+  const kzPerp = keyAim.forward.x / keyDirLenXZ;
+  const winHalfW = 1.75;
+  const winX1 = toSvgX(keyLight.position[0] - kxPerp * winHalfW);
+  const winY1 = toSvgY(keyLight.position[2] - kzPerp * winHalfW);
+  const winX2 = toSvgX(keyLight.position[0] + kxPerp * winHalfW);
+  const winY2 = toSvgY(keyLight.position[2] + kzPerp * winHalfW);
+
+  // 8-sided Octabox marker polygon points centered at key SVG position
+  const keySvgX = toSvgX(keyLight.position[0]);
+  const keySvgY = toSvgY(keyLight.position[2]);
+  const octaPoints = Array.from({ length: 8 }, (_, idx) => {
+    const a = (idx / 8) * Math.PI * 2 + Math.PI / 8;
+    return `${(keySvgX + Math.cos(a) * 9).toFixed(1)},${(keySvgY + Math.sin(a) * 9).toFixed(1)}`;
+  }).join(' ');
 
   const speedAngle = zoomMmToSpotAngleRad(speedlight.zoomMm);
   const speedWedge = buildWedgePath(
@@ -209,7 +231,11 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
 
         {/* Light Beam Wedges */}
         {strobeOwned && keyLight.power > 0 && (
-          <path d={keyWedge} fill="#fbbf24" fillOpacity={0.14} />
+          <path
+            d={keyWedge}
+            fill={isWindowLight ? '#7dd3fc' : '#fbbf24'}
+            fillOpacity={isWindowLight ? 0.16 : 0.14}
+          />
         )}
         {speedOwned && speedlight.power > 0 && (
           <path
@@ -320,32 +346,87 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
           </g>
         )}
 
-        {/* Key Umbrella Marker */}
+        {/* Key Light Marker (shape adapts to Umbrella, Beauty Dish, Octabox, or Window Light) */}
         {strobeOwned && (
           <g
             className="cursor-pointer"
             opacity={keyLight.power <= 0 ? 0.35 : 1}
             data-testid="floorplan-key"
+            data-key-modifier={keyLight.modifier}
             onClick={() => selectGear('key')}
           >
-            <circle
-              cx={toSvgX(keyLight.position[0])}
-              cy={toSvgY(keyLight.position[2])}
-              r={7.5}
-              fill="#f59e0b"
-              fillOpacity={0.9}
-              stroke={selectedGear === 'key' ? '#ffffff' : '#0b0d11'}
-              strokeWidth={selectedGear === 'key' ? 2 : 1.4}
-            />
+            {isWindowLight ? (
+              <>
+                {/* Wide 3.5 ft flat studio window edge marker */}
+                <line
+                  x1={winX1}
+                  y1={winY1}
+                  x2={winX2}
+                  y2={winY2}
+                  stroke={selectedGear === 'key' ? '#38bdf8' : '#1e293b'}
+                  strokeWidth={7.5}
+                  strokeLinecap="butt"
+                />
+                <line
+                  x1={winX1}
+                  y1={winY1}
+                  x2={winX2}
+                  y2={winY2}
+                  stroke="#e0f2fe"
+                  strokeWidth={3.6}
+                  strokeLinecap="butt"
+                />
+                <circle cx={keySvgX} cy={keySvgY} r={2.2} fill="#0284c7" />
+              </>
+            ) : isOctabox ? (
+              <polygon
+                points={octaPoints}
+                fill="#fbbf24"
+                fillOpacity={0.9}
+                stroke={selectedGear === 'key' ? '#ffffff' : '#0b0d11'}
+                strokeWidth={selectedGear === 'key' ? 2 : 1.4}
+              />
+            ) : isBeautyDish ? (
+              <>
+                <circle
+                  cx={keySvgX}
+                  cy={keySvgY}
+                  r={8.2}
+                  fill="#fef3c7"
+                  fillOpacity={0.92}
+                  stroke={selectedGear === 'key' ? '#38bdf8' : '#f59e0b'}
+                  strokeWidth={selectedGear === 'key' ? 2.2 : 1.8}
+                />
+                {/* Center deflector cap dot */}
+                <circle cx={keySvgX} cy={keySvgY} r={2.6} fill="#181c24" />
+              </>
+            ) : (
+              <circle
+                cx={keySvgX}
+                cy={keySvgY}
+                r={7.5}
+                fill="#f59e0b"
+                fillOpacity={0.9}
+                stroke={selectedGear === 'key' ? '#ffffff' : '#0b0d11'}
+                strokeWidth={selectedGear === 'key' ? 2 : 1.4}
+              />
+            )}
             <text
-              x={toSvgX(keyLight.position[0]) + 10}
-              y={toSvgY(keyLight.position[2]) + 3}
-              fill="#fde68a"
+              x={keySvgX + (keyLight.position[0] > 2.4 ? -12 : 11)}
+              y={keySvgY + (isWindowLight ? -12 : 3)}
+              fill={isWindowLight ? '#bae6fd' : '#fde68a'}
               fontSize="8.5"
               fontFamily="monospace"
               fontWeight="600"
+              textAnchor={keyLight.position[0] > 2.4 ? 'end' : 'start'}
             >
-              KEY {keyDist.toFixed(1)}&apos;
+              {isWindowLight
+                ? `WIN ${keyDist.toFixed(1)}'`
+                : isBeautyDish
+                  ? `DISH ${keyDist.toFixed(1)}'`
+                  : isOctabox
+                    ? `OCTA ${keyDist.toFixed(1)}'`
+                    : `KEY ${keyDist.toFixed(1)}'`}
             </text>
           </g>
         )}

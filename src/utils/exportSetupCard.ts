@@ -10,12 +10,13 @@ import {
   DEFAULT_AVAILABLE_KIT,
   evaluatePresetForKit,
   formatKitSummaryText,
+  isAnyKeyLightOwned,
   isReflectorOwned,
-  isStrobeOwned,
 } from './kitMatcher';
 import {
   REFLECTOR_PROPS,
   UMBRELLA_OPTICS,
+  computeKeyLightAim,
   computeReflectorBounce,
   computeStudioCameraTransform,
   distanceFromSubjectFt,
@@ -43,9 +44,10 @@ export function exportSetupJson(
   const kitEvaluation = evaluatePresetForKit(activePreset, availableKit);
 
   const payload = {
-    app: 'LumiLash Studio — Portrait & Beauty Lighting Simulator',
+    app: 'LumiStudio 3D — Portrait & Beauty Lighting Simulator',
     exportedAt: new Date().toISOString(),
     activePreset: LASH_PRESETS[activePreset].name,
+    keyModifier: UMBRELLA_OPTICS[snapshot.keyLight.modifier].label,
     units: { distance: 'feet', angles: 'degrees', focalLength: 'mm' },
     kitCompatibility: {
       status: kitEvaluation.status,
@@ -54,6 +56,7 @@ export function exportSetupJson(
     },
     availableKit,
     calculatedMetrics: {
+      keyModifier: UMBRELLA_OPTICS[snapshot.keyLight.modifier].label,
       keyDistanceToSubjectFt: Number(distanceFromSubjectFt(snapshot.keyLight.position).toFixed(2)),
       reflectorDistanceToSubjectFt: Number(
         distanceFromSubjectFt(snapshot.reflector.position).toFixed(2)
@@ -66,7 +69,7 @@ export function exportSetupJson(
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  triggerDownload(blob, `lumilash-setup-${activePreset}.json`);
+  triggerDownload(blob, `lumistudio-setup-${activePreset}.json`);
 }
 
 function wrapCanvasText(
@@ -119,7 +122,7 @@ export function exportSetupCardPng(
   const presetMeta = LASH_PRESETS[activePreset];
   ctx.fillStyle = '#e4b363';
   ctx.font = '600 13px Inter, system-ui, sans-serif';
-  ctx.fillText('LUMILASH STUDIO · LIGHTING SETUP CARD', 44, 56);
+  ctx.fillText('LUMISTUDIO 3D · PORTRAIT & BEAUTY LIGHTING SETUP CARD', 44, 56);
 
   // Kit compatibility status pill on top right
   const statusLabel =
@@ -173,7 +176,7 @@ export function exportSetupCardPng(
   ctx.fillStyle = '#8d97ab';
   ctx.font = '400 14px Inter, system-ui, sans-serif';
   ctx.fillText(
-    `${new Date().toLocaleDateString()} · ${snapshot.camera.focalLength}mm · ${framingLabel} · ${BACKDROP_PRESETS[snapshot.backdrop].label} Backdrop`,
+    `${new Date().toLocaleDateString()} · ${UMBRELLA_OPTICS[snapshot.keyLight.modifier].label} · ${snapshot.camera.focalLength}mm · ${framingLabel} · ${BACKDROP_PRESETS[snapshot.backdrop].label} Backdrop`,
     44,
     114
   );
@@ -282,17 +285,70 @@ export function exportSetupCardPng(
     ctx.fillText(label, mx + 11, my + 4);
   };
 
-  const strobeOwned = isStrobeOwned(availableKit);
+  const keyOwned = isAnyKeyLightOwned(availableKit);
   const speedOwned = availableKit.speedlight;
   const reflectorOwned = isReflectorOwned(availableKit);
+  const keyMod = snapshot.keyLight.modifier;
 
-  if (strobeOwned) {
-    drawMarker(
-      snapshot.keyLight.position[0],
-      snapshot.keyLight.position[2],
-      '#f59e0b',
-      `KEY ${distanceFromSubjectFt(snapshot.keyLight.position).toFixed(1)}'`
-    );
+  if (keyOwned) {
+    const keyDistStr = distanceFromSubjectFt(snapshot.keyLight.position).toFixed(1);
+    const kx = toX(snapshot.keyLight.position[0]);
+    const ky = toY(snapshot.keyLight.position[2]);
+
+    if (keyMod === 'window-light') {
+      const aim = computeKeyLightAim(snapshot.keyLight);
+      const lenXZ = Math.hypot(aim.forward.x, aim.forward.z) || 1;
+      const px = -aim.forward.z / lenXZ;
+      const pz = aim.forward.x / lenXZ;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(toX(snapshot.keyLight.position[0] - px * 1.75), toY(snapshot.keyLight.position[2] - pz * 1.75));
+      ctx.lineTo(toX(snapshot.keyLight.position[0] + px * 1.75), toY(snapshot.keyLight.position[2] + pz * 1.75));
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '600 11px monospace';
+      ctx.fillText(`WIN ${keyDistStr}'`, kx + 10, ky - 8);
+    } else if (keyMod === 'beauty-dish') {
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(kx, ky, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#181c24';
+      ctx.beginPath();
+      ctx.arc(kx, ky, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11px monospace';
+      ctx.fillText(`DISH ${keyDistStr}'`, kx + 12, ky + 4);
+    } else if (keyMod === 'octabox') {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const ox = kx + Math.cos(a) * 8.5;
+        const oy = ky + Math.sin(a) * 8.5;
+        if (i === 0) ctx.moveTo(ox, oy);
+        else ctx.lineTo(ox, oy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11px monospace';
+      ctx.fillText(`OCTA ${keyDistStr}'`, kx + 12, ky + 4);
+    } else {
+      drawMarker(
+        snapshot.keyLight.position[0],
+        snapshot.keyLight.position[2],
+        '#f59e0b',
+        `KEY ${keyDistStr}'`
+      );
+    }
   }
   if (speedOwned) {
     drawMarker(
@@ -327,8 +383,8 @@ export function exportSetupCardPng(
   const kitSummary = formatKitSummaryText(availableKit);
   const rows: Array<[string, string]> = [
     [
-      'KEY UMBRELLA',
-      strobeOwned
+      'KEY LIGHT',
+      keyOwned
         ? `${UMBRELLA_OPTICS[snapshot.keyLight.modifier].label} · ${snapshot.keyLight.power}% · Pos (${snapshot.keyLight.position.map((v) => v.toFixed(1)).join(', ')}) ft`
         : 'Disabled (Not in My Kit)',
     ],
@@ -419,7 +475,7 @@ export function exportSetupCardPng(
 
   canvas.toBlob((blob) => {
     if (blob) {
-      triggerDownload(blob, `lumilash-setup-card-${activePreset}.png`);
+      triggerDownload(blob, `lumistudio-setup-card-${activePreset}.png`);
     }
   }, 'image/png');
 }

@@ -39,7 +39,8 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
     const zoomMm = animatedStudioState.speedZoomMm;
 
     if (rootRef.current) {
-      rootRef.current.visible = owned;
+      // In Camera Preview mode, hide powered-off speedlight hardware so 1-Light & Window setups keep a clean sweep
+      rootRef.current.visible = owned && (mode === 'studio' || power01 > 0.01);
       rootRef.current.position.set(pos[0], 0, pos[2]);
     }
     if (riserRef.current) {

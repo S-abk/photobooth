@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { STUDIO_PRESETS } from '../data/presets';
 import type {
+  AvailableKitState,
   BackdropPresetId,
   CameraState,
   CustomSubjectState,
@@ -14,25 +15,114 @@ import type {
   StudioRigSnapshot,
   SubjectState,
 } from '../types/studio';
+import {
+  DEFAULT_AVAILABLE_KIT,
+  MY_KIT_STORAGE_KEY,
+  cloneDefaultKit,
+  evaluatePresetForKit,
+  isReflectorOwned,
+  isStrobeOwned,
+} from '../utils/kitMatcher';
+
+function loadAvailableKitFromStorage(): AvailableKitState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return cloneDefaultKit();
+  }
+  try {
+    const raw = window.localStorage.getItem(MY_KIT_STORAGE_KEY);
+    if (!raw) return cloneDefaultKit();
+    const parsed = JSON.parse(raw) as Partial<AvailableKitState> | null;
+    if (!parsed || typeof parsed !== 'object') return cloneDefaultKit();
+    return {
+      strobeUmbrella:
+        typeof parsed.strobeUmbrella === 'boolean'
+          ? parsed.strobeUmbrella
+          : DEFAULT_AVAILABLE_KIT.strobeUmbrella,
+      umbrellaSurfaces: {
+        shootThrough:
+          typeof parsed.umbrellaSurfaces?.shootThrough === 'boolean'
+            ? parsed.umbrellaSurfaces.shootThrough
+            : DEFAULT_AVAILABLE_KIT.umbrellaSurfaces.shootThrough,
+        whiteBounce:
+          typeof parsed.umbrellaSurfaces?.whiteBounce === 'boolean'
+            ? parsed.umbrellaSurfaces.whiteBounce
+            : DEFAULT_AVAILABLE_KIT.umbrellaSurfaces.whiteBounce,
+        silverBounce:
+          typeof parsed.umbrellaSurfaces?.silverBounce === 'boolean'
+            ? parsed.umbrellaSurfaces.silverBounce
+            : DEFAULT_AVAILABLE_KIT.umbrellaSurfaces.silverBounce,
+      },
+      speedlight:
+        typeof parsed.speedlight === 'boolean'
+          ? parsed.speedlight
+          : DEFAULT_AVAILABLE_KIT.speedlight,
+      reflector:
+        typeof parsed.reflector === 'boolean' ? parsed.reflector : DEFAULT_AVAILABLE_KIT.reflector,
+      reflectorSurfaces: {
+        white:
+          typeof parsed.reflectorSurfaces?.white === 'boolean'
+            ? parsed.reflectorSurfaces.white
+            : DEFAULT_AVAILABLE_KIT.reflectorSurfaces.white,
+        silver:
+          typeof parsed.reflectorSurfaces?.silver === 'boolean'
+            ? parsed.reflectorSurfaces.silver
+            : DEFAULT_AVAILABLE_KIT.reflectorSurfaces.silver,
+        gold:
+          typeof parsed.reflectorSurfaces?.gold === 'boolean'
+            ? parsed.reflectorSurfaces.gold
+            : DEFAULT_AVAILABLE_KIT.reflectorSurfaces.gold,
+      },
+      backdrops: {
+        darkGray:
+          typeof parsed.backdrops?.darkGray === 'boolean'
+            ? parsed.backdrops.darkGray
+            : DEFAULT_AVAILABLE_KIT.backdrops.darkGray,
+        warmBeige:
+          typeof parsed.backdrops?.warmBeige === 'boolean'
+            ? parsed.backdrops.warmBeige
+            : DEFAULT_AVAILABLE_KIT.backdrops.warmBeige,
+        pureWhite:
+          typeof parsed.backdrops?.pureWhite === 'boolean'
+            ? parsed.backdrops.pureWhite
+            : DEFAULT_AVAILABLE_KIT.backdrops.pureWhite,
+      },
+    };
+  } catch {
+    return cloneDefaultKit();
+  }
+}
+
+function saveAvailableKitToStorage(kit: AvailableKitState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(MY_KIT_STORAGE_KEY, JSON.stringify(kit));
+  } catch {
+    // Ignore quota or privacy-mode storage errors
+  }
+}
 
 function buildSnapshotFromPreset(
   presetId: PresetId,
+  availableKit: AvailableKitState,
   preserveSubjectAppearance?: Pick<SubjectState, 'skinTone' | 'skinOil' | 'lashStyle'>
 ): StudioRigSnapshot {
   const preset = STUDIO_PRESETS[presetId].snapshot;
+  const evaluation = evaluatePresetForKit(presetId, availableKit);
+  const adapted = evaluation.adaptedPresetState;
+
   return {
-    backdrop: preset.backdrop,
+    backdrop: adapted.backdrop,
     keyLight: {
-      ...preset.keyLight,
-      position: [...preset.keyLight.position],
+      ...adapted.keyLight,
+      position: [...adapted.keyLight.position],
     },
     speedlight: {
-      ...preset.speedlight,
-      position: [...preset.speedlight.position],
+      ...adapted.speedlight,
+      position: [...adapted.speedlight.position],
     },
     reflector: {
-      ...preset.reflector,
-      position: [...preset.reflector.position],
+      ...adapted.reflector,
+      position: [...adapted.reflector.position],
     },
     subject: {
       skinTone: preserveSubjectAppearance?.skinTone ?? 'light',
@@ -55,6 +145,7 @@ interface StudioStoreState {
   subject: SubjectState;
   customSubject: CustomSubjectState;
   camera: CameraState;
+  availableKit: AvailableKitState;
 
   // UI & Viewport Controls
   selectedGear: SelectableGearId;
@@ -66,6 +157,8 @@ interface StudioStoreState {
   previewLayout: 'split' | 'pip';
   isDraggingGizmo: boolean;
   transitionNonce: number;
+  myKitOnlyFilter: boolean;
+  myKitDrawerOpen: boolean;
 
   // Actions
   applyPreset: (presetId: PresetId) => void;
@@ -76,6 +169,12 @@ interface StudioStoreState {
   updateReflector: (patch: Partial<ReflectorState>) => void;
   updateSubject: (patch: Partial<SubjectState>) => void;
   updateCamera: (patch: Partial<CameraState>) => void;
+
+  // My Kit Equipment Inventory Actions
+  updateAvailableKit: (updater: (kit: AvailableKitState) => AvailableKitState) => void;
+  resetAvailableKit: () => void;
+  setMyKitOnlyFilter: (enabled: boolean) => void;
+  setMyKitDrawerOpen: (open: boolean) => void;
 
   // Custom .glb / .gltf Subject Actions
   loadCustomGlbFile: (file: File) => void;
@@ -94,11 +193,13 @@ interface StudioStoreState {
   getSnapshot: () => StudioRigSnapshot;
 }
 
-const initial = buildSnapshotFromPreset('classic-clamshell');
+const initialKit = loadAvailableKitFromStorage();
+const initial = buildSnapshotFromPreset('classic-clamshell', initialKit);
 
 export const useStudioStore = create<StudioStoreState>((set, get) => ({
   activePreset: 'classic-clamshell',
   ...initial,
+  availableKit: initialKit,
 
   customSubject: {
     url: null,
@@ -117,28 +218,30 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   previewLayout: 'split',
   isDraggingGizmo: false,
   transitionNonce: 0,
+  myKitOnlyFilter: false,
+  myKitDrawerOpen: false,
 
   applyPreset: (presetId) => {
-    const current = get().subject;
-    const next = buildSnapshotFromPreset(presetId, {
-      skinTone: current.skinTone,
-      skinOil: current.skinOil,
-      lashStyle: current.lashStyle,
+    const state = get();
+    const next = buildSnapshotFromPreset(presetId, state.availableKit, {
+      skinTone: state.subject.skinTone,
+      skinOil: state.subject.skinOil,
+      lashStyle: state.subject.lashStyle,
     });
-    set((state) => ({
+    set((prev) => ({
       activePreset: presetId,
       ...next,
       camera: {
         ...next.camera,
-        showGuides: state.camera.showGuides,
+        showGuides: prev.camera.showGuides,
       },
-      transitionNonce: state.transitionNonce + 1,
+      transitionNonce: prev.transitionNonce + 1,
     }));
   },
 
   resetPreset: () => {
     const state = get();
-    const next = buildSnapshotFromPreset(state.activePreset, {
+    const next = buildSnapshotFromPreset(state.activePreset, state.availableKit, {
       skinTone: state.subject.skinTone,
       skinOil: state.subject.skinOil,
       lashStyle: state.subject.lashStyle,
@@ -152,6 +255,53 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       transitionNonce: state.transitionNonce + 1,
     });
   },
+
+  updateAvailableKit: (updater) => {
+    const state = get();
+    const nextKit = updater(state.availableKit);
+    saveAvailableKitToStorage(nextKit);
+
+    const evaluation = evaluatePresetForKit(state.activePreset, nextKit);
+    const adapted = evaluation.adaptedPresetState;
+
+    let nextSelectedGear = state.selectedGear;
+    if (nextSelectedGear === 'key' && !isStrobeOwned(nextKit)) nextSelectedGear = null;
+    else if (nextSelectedGear === 'speedlight' && !nextKit.speedlight) nextSelectedGear = null;
+    else if (nextSelectedGear === 'reflector' && !isReflectorOwned(nextKit)) {
+      nextSelectedGear = null;
+    }
+
+    set({
+      availableKit: nextKit,
+      backdrop: adapted.backdrop,
+      keyLight: { ...adapted.keyLight, position: [...adapted.keyLight.position] },
+      speedlight: { ...adapted.speedlight, position: [...adapted.speedlight.position] },
+      reflector: { ...adapted.reflector, position: [...adapted.reflector.position] },
+      selectedGear: nextSelectedGear,
+      transitionNonce: state.transitionNonce + 1,
+    });
+  },
+
+  resetAvailableKit: () => {
+    const state = get();
+    const nextKit = cloneDefaultKit();
+    saveAvailableKitToStorage(nextKit);
+
+    const evaluation = evaluatePresetForKit(state.activePreset, nextKit);
+    const adapted = evaluation.adaptedPresetState;
+
+    set({
+      availableKit: nextKit,
+      backdrop: adapted.backdrop,
+      keyLight: { ...adapted.keyLight, position: [...adapted.keyLight.position] },
+      speedlight: { ...adapted.speedlight, position: [...adapted.speedlight.position] },
+      reflector: { ...adapted.reflector, position: [...adapted.reflector.position] },
+      transitionNonce: state.transitionNonce + 1,
+    });
+  },
+
+  setMyKitOnlyFilter: (myKitOnlyFilter) => set({ myKitOnlyFilter }),
+  setMyKitDrawerOpen: (myKitDrawerOpen) => set({ myKitDrawerOpen }),
 
   setBackdrop: (backdrop) => set({ backdrop }),
 
@@ -260,8 +410,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       if (gear === 'key') nextTab = 'key';
       else if (gear === 'speedlight') nextTab = 'speedlight';
       else if (gear === 'reflector') nextTab = 'reflector';
+
+      let nextGear = gear;
+      if (gear === 'key' && !isStrobeOwned(state.availableKit)) nextGear = null;
+      else if (gear === 'speedlight' && !state.availableKit.speedlight) nextGear = null;
+      else if (gear === 'reflector' && !isReflectorOwned(state.availableKit)) nextGear = null;
+
       return {
-        selectedGear: gear,
+        selectedGear: nextGear,
         sidebarTab: nextTab,
       };
     }),

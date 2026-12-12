@@ -7,6 +7,7 @@ import {
   STUDIO_PRESETS,
 } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
+import { isReflectorOwned, isStrobeOwned } from '../../utils/kitMatcher';
 import {
   REFLECTOR_PROPS,
   UMBRELLA_OPTICS,
@@ -34,10 +35,13 @@ export const WebGLFallbackView: React.FC<WebGLFallbackProps> = ({ mode, reason }
   const reflector = useStudioStore((s) => s.reflector);
   const subject = useStudioStore((s) => s.subject);
   const camera = useStudioStore((s) => s.camera);
+  const availableKit = useStudioStore((s) => s.availableKit);
 
   const preset = STUDIO_PRESETS[activePreset];
   const bounce = computeReflectorBounce(keyLight, reflector);
   const camTf = computeStudioCameraTransform(camera);
+  const strobeOwned = isStrobeOwned(availableKit);
+  const reflectorOwned = isReflectorOwned(availableKit);
 
   if (mode === 'studio') {
     return (
@@ -55,9 +59,9 @@ export const WebGLFallbackView: React.FC<WebGLFallbackProps> = ({ mode, reason }
                 3D Studio View Unavailable (WebGL Disabled)
               </h2>
               <p className="text-[11px] leading-relaxed text-studio-muted">
-                WebGL is unavailable on this browser or GPU. You can still explore all 6 presets,
-                adjust lighting &amp; subject controls, inspect gear distances on the interactive 2D
-                Floorplan below, and export JSON setup cards.
+                WebGL is unavailable on this browser or GPU. You can still explore all 8 presets,
+                customize My Kit, adjust lighting &amp; subject controls, inspect gear distances on
+                the interactive 2D Floorplan below, and export JSON setup cards.
               </p>
               {reason && (
                 <p className="font-mono text-[10px] text-amber-300/80">{reason}</p>
@@ -103,22 +107,37 @@ export const WebGLFallbackView: React.FC<WebGLFallbackProps> = ({ mode, reason }
           </div>
           <div className="flex justify-between py-1.5">
             <span className="text-studio-muted">Key Umbrella</span>
-            <span className="text-zinc-200">
-              {UMBRELLA_OPTICS[keyLight.modifier].label} · {Math.round(keyLight.power)}% ·{' '}
-              {distanceFromSubjectFt(keyLight.position).toFixed(1)} ft
+            <span className={strobeOwned ? 'text-zinc-200' : 'text-zinc-500'}>
+              {strobeOwned
+                ? `${UMBRELLA_OPTICS[keyLight.modifier].label} · ${Math.round(keyLight.power)}% · ${distanceFromSubjectFt(keyLight.position).toFixed(1)} ft`
+                : '0% · Not in My Kit'}
             </span>
           </div>
           <div className="flex justify-between py-1.5">
             <span className="text-studio-muted">Speedlight</span>
-            <span className="text-zinc-200">
-              {Math.round(speedlight.power)}% · {Math.round(speedlight.zoomMm)}mm ·{' '}
-              {speedlight.aimMode === 'backdrop' ? 'Backdrop' : 'Rim'}
+            <span
+              className={
+                availableKit.speedlight && speedlight.power > 0 ? 'text-zinc-200' : 'text-zinc-500'
+              }
+              data-testid="fallback-speedlight-telemetry"
+            >
+              {!availableKit.speedlight
+                ? '0% · Disabled (Not in Kit)'
+                : speedlight.power <= 0
+                  ? '0% · Off'
+                  : `${Math.round(speedlight.power)}% · ${Math.round(speedlight.zoomMm)}mm · ${speedlight.aimMode === 'backdrop' ? 'Backdrop' : 'Rim'}`}
             </span>
           </div>
           <div className="flex justify-between py-1.5">
             <span className="text-studio-muted">Reflector</span>
-            <span className="text-zinc-200">
-              {REFLECTOR_PROPS[reflector.surface].label} ({bounce.bouncePercent}% fill)
+            <span
+              className={
+                reflectorOwned && reflector.surface !== 'off' ? 'text-zinc-200' : 'text-zinc-500'
+              }
+            >
+              {!reflectorOwned
+                ? 'Off · Not in My Kit'
+                : `${REFLECTOR_PROPS[reflector.surface].label} (${bounce.bouncePercent}% fill)`}
             </span>
           </div>
           <div className="flex justify-between py-1.5">

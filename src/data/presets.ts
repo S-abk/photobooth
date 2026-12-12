@@ -246,6 +246,52 @@ export const STUDIO_PRESETS: Record<PresetId, StudioPresetDefinition> = {
     },
   },
 
+  'one-light-feathered-beauty': {
+    id: 'one-light-feathered-beauty',
+    category: 'beauty',
+    name: '1-Light Feathered Beauty',
+    shortName: '1-Light Beauty',
+    tagline: 'Single feathered key umbrella · minimal-gear lash glow',
+    description:
+      'Key Strobe + White Bounce umbrella feathered +18° at 3.2 ft for silky eyelid glare control, Speedlight Off (0%), Reflector Off, Warm Beige backdrop.',
+    snapshot: {
+      backdrop: 'warm-beige',
+      keyLight: {
+        power: 82,
+        position: [0.85, 5.72, 2.83], // 3.20 ft from (0, 4.5, 0)
+        verticalTilt: -24,
+        horizontalFeather: 18,
+        modifier: 'white-bounce',
+      },
+      speedlight: {
+        power: 0,
+        position: [0, 3.65, -1.6],
+        aimMode: 'backdrop',
+        zoomMm: 50,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'off',
+        position: [0, 3.22, 1.48],
+        tiltAngle: 45,
+        yawAngle: 0,
+      },
+      subjectPose: {
+        headYaw: 12,
+        chinTilt: 4,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0.1,
+        showGuides: false,
+      },
+    },
+  },
+
   // === CLASSIC PORTRAIT PRESETS ===
   'rembrandt-portrait': {
     id: 'rembrandt-portrait',
@@ -384,18 +430,66 @@ export const STUDIO_PRESETS: Record<PresetId, StudioPresetDefinition> = {
       },
     },
   },
+
+  'one-light-reflector-clamshell': {
+    id: 'one-light-reflector-clamshell',
+    category: 'portrait',
+    name: '1-Light + Reflector Clamshell',
+    shortName: '1-Light Clamshell',
+    tagline: 'Centered key umbrella + under-chin white bounce · no speedlight',
+    description:
+      'Key Strobe + White Bounce umbrella centered at 3.5 ft (26° down), White Reflector tucked low under chin at 45° up, Speedlight Off (0%), Dark Gray backdrop.',
+    snapshot: {
+      backdrop: 'dark-gray',
+      keyLight: {
+        power: 82,
+        position: [0, 6.04, 3.14], // 3.50 ft from (0, 4.5, 0), ~26 deg down
+        verticalTilt: -26,
+        horizontalFeather: 0,
+        modifier: 'white-bounce',
+      },
+      speedlight: {
+        power: 0,
+        position: [0, 3.65, -1.6],
+        aimMode: 'backdrop',
+        zoomMm: 50,
+        aimOffsetYaw: 0,
+        aimOffsetPitch: 0,
+      },
+      reflector: {
+        surface: 'white',
+        position: [0, 3.22, 1.48],
+        tiltAngle: 45,
+        yawAngle: 0,
+      },
+      subjectPose: {
+        headYaw: 0,
+        chinTilt: 4,
+        eyelidClosure: 0,
+      },
+      camera: {
+        focalLength: 85,
+        heightPreset: 'eye-level',
+        framing: 'headshot',
+        exposureEv: 0,
+        showGuides: false,
+      },
+    },
+  },
 };
 
 export const BEAUTY_PRESET_ORDER: PresetId[] = [
   'classic-clamshell',
   'sculpted-45-rim',
   'bright-high-key',
+  'one-light-feathered-beauty',
 ];
 
 export const PORTRAIT_PRESET_ORDER: PresetId[] = [
   'rembrandt-portrait',
   'loop-headshot',
   'dramatic-split-rim',
+  'one-light-reflector-clamshell',
 ];
 
 export const ALL_PRESET_ORDER: PresetId[] = [...BEAUTY_PRESET_ORDER, ...PORTRAIT_PRESET_ORDER];

@@ -12,9 +12,11 @@ export type PresetId =
   | 'classic-clamshell'
   | 'sculpted-45-rim'
   | 'bright-high-key'
+  | 'one-light-feathered-beauty'
   | 'rembrandt-portrait'
   | 'loop-headshot'
-  | 'dramatic-split-rim';
+  | 'dramatic-split-rim'
+  | 'one-light-reflector-clamshell';
 export type SelectableGearId = 'key' | 'speedlight' | 'reflector' | 'camera' | null;
 export type GizmoMode = 'translate' | 'rotate';
 export type SidebarTab = 'key' | 'speedlight' | 'reflector' | 'subject' | 'backdrop';
@@ -89,4 +91,42 @@ export interface StudioPresetDefinition {
   snapshot: Omit<StudioRigSnapshot, 'subject'> & {
     subjectPose: Pick<SubjectState, 'headYaw' | 'chinTilt' | 'eyelidClosure'>;
   };
+}
+
+export interface AvailableKitState {
+  strobeUmbrella: boolean;
+  umbrellaSurfaces: {
+    shootThrough: boolean;
+    whiteBounce: boolean;
+    silverBounce: boolean;
+  };
+  speedlight: boolean;
+  reflector: boolean;
+  reflectorSurfaces: {
+    white: boolean;
+    silver: boolean;
+    gold: boolean;
+  };
+  backdrops: {
+    darkGray: boolean;
+    warmBeige: boolean;
+    pureWhite: boolean;
+  };
+}
+
+export type KitMatchStatus = 'ready' | 'adapted' | 'missing-key';
+
+export interface AdaptedRigState {
+  backdrop: BackdropPresetId;
+  keyLight: KeyLightState;
+  speedlight: SpeedlightState;
+  reflector: ReflectorState;
+}
+
+export interface PresetKitEvaluation {
+  presetId: PresetId;
+  status: KitMatchStatus;
+  missingItems: string[];
+  adaptationNotes: string[];
+  adaptedPresetState: AdaptedRigState;
 }

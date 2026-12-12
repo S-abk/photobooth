@@ -5,7 +5,14 @@ import {
   LASH_PRESETS,
   SKIN_TONE_PRESETS,
 } from '../data/presets';
-import type { PresetId, StudioRigSnapshot } from '../types/studio';
+import type { AvailableKitState, PresetId, StudioRigSnapshot } from '../types/studio';
+import {
+  DEFAULT_AVAILABLE_KIT,
+  evaluatePresetForKit,
+  formatKitSummaryText,
+  isReflectorOwned,
+  isStrobeOwned,
+} from './kitMatcher';
 import {
   REFLECTOR_PROPS,
   UMBRELLA_OPTICS,
@@ -26,15 +33,26 @@ function triggerDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function exportSetupJson(snapshot: StudioRigSnapshot, activePreset: PresetId): void {
+export function exportSetupJson(
+  snapshot: StudioRigSnapshot,
+  activePreset: PresetId,
+  availableKit: AvailableKitState = DEFAULT_AVAILABLE_KIT
+): void {
   const bounce = computeReflectorBounce(snapshot.keyLight, snapshot.reflector);
   const camTf = computeStudioCameraTransform(snapshot.camera);
+  const kitEvaluation = evaluatePresetForKit(activePreset, availableKit);
 
   const payload = {
     app: 'LumiLash Studio — Portrait & Beauty Lighting Simulator',
     exportedAt: new Date().toISOString(),
     activePreset: LASH_PRESETS[activePreset].name,
     units: { distance: 'feet', angles: 'degrees', focalLength: 'mm' },
+    kitCompatibility: {
+      status: kitEvaluation.status,
+      missingItems: kitEvaluation.missingItems,
+      adaptationNotes: kitEvaluation.adaptationNotes,
+    },
+    availableKit,
     calculatedMetrics: {
       keyDistanceToSubjectFt: Number(distanceFromSubjectFt(snapshot.keyLight.position).toFixed(2)),
       reflectorDistanceToSubjectFt: Number(
@@ -51,9 +69,37 @@ export function exportSetupJson(snapshot: StudioRigSnapshot, activePreset: Prese
   triggerDownload(blob, `lumilash-setup-${activePreset}.json`);
 }
 
-export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: PresetId): void {
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+export function exportSetupCardPng(
+  snapshot: StudioRigSnapshot,
+  activePreset: PresetId,
+  availableKit: AvailableKitState = DEFAULT_AVAILABLE_KIT
+): void {
+  const kitEvaluation = evaluatePresetForKit(activePreset, availableKit);
+  const hasNotes = kitEvaluation.adaptationNotes.length > 0;
   const W = 1440;
-  const H = 880;
+  const H = hasNotes ? 950 : 900;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -74,6 +120,44 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
   ctx.fillStyle = '#e4b363';
   ctx.font = '600 13px Inter, system-ui, sans-serif';
   ctx.fillText('LUMILASH STUDIO · LIGHTING SETUP CARD', 44, 56);
+
+  // Kit compatibility status pill on top right
+  const statusLabel =
+    kitEvaluation.status === 'ready'
+      ? 'MY KIT: READY'
+      : kitEvaluation.status === 'adapted'
+        ? 'MY KIT: ADAPTED'
+        : 'MY KIT: NEEDS GEAR';
+  const statusFill =
+    kitEvaluation.status === 'ready'
+      ? 'rgba(16,185,129,0.16)'
+      : kitEvaluation.status === 'adapted'
+        ? 'rgba(245,158,11,0.18)'
+        : 'rgba(244,63,94,0.18)';
+  const statusStroke =
+    kitEvaluation.status === 'ready'
+      ? '#10b981'
+      : kitEvaluation.status === 'adapted'
+        ? '#f59e0b'
+        : '#f43f5e';
+  const statusTextCol =
+    kitEvaluation.status === 'ready'
+      ? '#6ee7b7'
+      : kitEvaluation.status === 'adapted'
+        ? '#fcd34d'
+        : '#fda4af';
+
+  ctx.font = '700 12px Inter, system-ui, sans-serif';
+  const pillW = ctx.measureText(statusLabel).width + 26;
+  const pillX = W - 44 - pillW;
+  const pillY = 40;
+  ctx.fillStyle = statusFill;
+  ctx.fillRect(pillX, pillY, pillW, 28);
+  ctx.strokeStyle = statusStroke;
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(pillX, pillY, pillW, 28);
+  ctx.fillStyle = statusTextCol;
+  ctx.fillText(statusLabel, pillX + 13, pillY + 18);
 
   ctx.fillStyle = '#f4f4f5';
   ctx.font = '700 28px Inter, system-ui, sans-serif';
@@ -98,7 +182,7 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
   const previewX = 44;
   const previewY = 138;
   const previewW = 760;
-  const previewH = 698;
+  const previewH = 716;
 
   ctx.fillStyle = '#050608';
   ctx.fillRect(previewX, previewY, previewW, previewH);
@@ -198,31 +282,41 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
     ctx.fillText(label, mx + 11, my + 4);
   };
 
-  drawMarker(
-    snapshot.keyLight.position[0],
-    snapshot.keyLight.position[2],
-    '#f59e0b',
-    `KEY ${distanceFromSubjectFt(snapshot.keyLight.position).toFixed(1)}'`
-  );
-  drawMarker(
-    snapshot.speedlight.position[0],
-    snapshot.speedlight.position[2],
-    '#38bdf8',
-    `SL ${snapshot.speedlight.zoomMm}mm`
-  );
-  drawMarker(
-    snapshot.reflector.position[0],
-    snapshot.reflector.position[2],
-    '#e2e8f0',
-    `REF ${REFLECTOR_PROPS[snapshot.reflector.surface].label}`
-  );
+  const strobeOwned = isStrobeOwned(availableKit);
+  const speedOwned = availableKit.speedlight;
+  const reflectorOwned = isReflectorOwned(availableKit);
+
+  if (strobeOwned) {
+    drawMarker(
+      snapshot.keyLight.position[0],
+      snapshot.keyLight.position[2],
+      '#f59e0b',
+      `KEY ${distanceFromSubjectFt(snapshot.keyLight.position).toFixed(1)}'`
+    );
+  }
+  if (speedOwned) {
+    drawMarker(
+      snapshot.speedlight.position[0],
+      snapshot.speedlight.position[2],
+      '#38bdf8',
+      snapshot.speedlight.power > 0 ? `SL ${snapshot.speedlight.zoomMm}mm` : 'SL OFF'
+    );
+  }
+  if (reflectorOwned) {
+    drawMarker(
+      snapshot.reflector.position[0],
+      snapshot.reflector.position[2],
+      '#e2e8f0',
+      `REF ${REFLECTOR_PROPS[snapshot.reflector.surface].label}`
+    );
+  }
   drawMarker(camTf.position[0], camTf.position[2], '#94a3b8', `CAM ${snapshot.camera.focalLength}mm`);
 
   // Right Bottom: Gear & Subject Specification Table
   const specX = 834;
   const specY = 468;
   const specW = 562;
-  const specH = 368;
+  const specH = 386;
 
   ctx.fillStyle = '#12151c';
   ctx.fillRect(specX, specY, specW, specH);
@@ -230,10 +324,13 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
   ctx.strokeRect(specX, specY, specW, specH);
 
   const bounce = computeReflectorBounce(snapshot.keyLight, snapshot.reflector);
+  const kitSummary = formatKitSummaryText(availableKit);
   const rows: Array<[string, string]> = [
     [
       'KEY UMBRELLA',
-      `${UMBRELLA_OPTICS[snapshot.keyLight.modifier].label} · ${snapshot.keyLight.power}% · Pos (${snapshot.keyLight.position.map((v) => v.toFixed(1)).join(', ')}) ft`,
+      strobeOwned
+        ? `${UMBRELLA_OPTICS[snapshot.keyLight.modifier].label} · ${snapshot.keyLight.power}% · Pos (${snapshot.keyLight.position.map((v) => v.toFixed(1)).join(', ')}) ft`
+        : 'Disabled (Not in My Kit)',
     ],
     [
       'KEY AIM',
@@ -241,11 +338,15 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
     ],
     [
       'SPEEDLIGHT',
-      `${snapshot.speedlight.power}% · ${snapshot.speedlight.zoomMm}mm · Aim: ${snapshot.speedlight.aimMode === 'backdrop' ? 'Backdrop' : 'Subject Rim'} · Pos (${snapshot.speedlight.position.map((v) => v.toFixed(1)).join(', ')}) ft`,
+      speedOwned
+        ? `${snapshot.speedlight.power}% · ${snapshot.speedlight.zoomMm}mm · Aim: ${snapshot.speedlight.aimMode === 'backdrop' ? 'Backdrop' : 'Subject Rim'} · Pos (${snapshot.speedlight.position.map((v) => v.toFixed(1)).join(', ')}) ft`
+        : '0% · Disabled (Not in My Kit)',
     ],
     [
       'REFLECTOR',
-      `${REFLECTOR_PROPS[snapshot.reflector.surface].label} · Tilt ${snapshot.reflector.tiltAngle}° · Yaw ${snapshot.reflector.yawAngle}° · Est. Fill ${bounce.bouncePercent}%`,
+      reflectorOwned
+        ? `${REFLECTOR_PROPS[snapshot.reflector.surface].label} · Tilt ${snapshot.reflector.tiltAngle}° · Yaw ${snapshot.reflector.yawAngle}° · Est. Fill ${bounce.bouncePercent}%`
+        : 'Off · Disabled (Not in My Kit)',
     ],
     [
       'SUBJECT SKIN',
@@ -259,27 +360,62 @@ export function exportSetupCardPng(snapshot: StudioRigSnapshot, activePreset: Pr
       'CAMERA & STAGE',
       `${snapshot.camera.focalLength}mm (${CAMERA_HEIGHT_FEET[snapshot.camera.heightPreset].label}) · ${snapshot.camera.exposureEv >= 0 ? '+' : ''}${snapshot.camera.exposureEv.toFixed(1)} EV (ISO ${camTf.isoEquivalent}) · ${BACKDROP_PRESETS[snapshot.backdrop].label}`,
     ],
+    [
+      'MY KIT INVENTORY',
+      kitSummary.length > 74 ? `${kitSummary.slice(0, 71)}...` : kitSummary,
+    ],
   ];
 
-  let ry = specY + 34;
+  let ry = specY + 28;
   rows.forEach(([label, value], i) => {
     ctx.fillStyle = '#e4b363';
-    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    ctx.font = '700 10.5px Inter, system-ui, sans-serif';
     ctx.fillText(label, specX + 18, ry);
 
     ctx.fillStyle = '#e4e4e7';
-    ctx.font = '400 12.5px monospace';
-    ctx.fillText(value, specX + 18, ry + 18);
+    ctx.font = '400 11.5px monospace';
+    ctx.fillText(value, specX + 18, ry + 16);
 
     if (i < rows.length - 1) {
       ctx.strokeStyle = '#1f2430';
       ctx.beginPath();
-      ctx.moveTo(specX + 18, ry + 29);
-      ctx.lineTo(specX + specW - 18, ry + 29);
+      ctx.moveTo(specX + 18, ry + 26);
+      ctx.lineTo(specX + specW - 18, ry + 26);
       ctx.stroke();
     }
-    ry += 48;
+    ry += 45;
   });
+
+  // Bottom Kit Adaptation Note Callout Strip (when adapted or missing key gear)
+  if (hasNotes) {
+    const noteX = 44;
+    const noteY = 868;
+    const noteW = W - 88;
+    const noteH = 58;
+    ctx.fillStyle =
+      kitEvaluation.status === 'missing-key' ? 'rgba(244,63,94,0.12)' : 'rgba(245,158,11,0.12)';
+    ctx.fillRect(noteX, noteY, noteW, noteH);
+    ctx.strokeStyle =
+      kitEvaluation.status === 'missing-key' ? 'rgba(244,63,94,0.45)' : 'rgba(245,158,11,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(noteX, noteY, noteW, noteH);
+
+    ctx.fillStyle = kitEvaluation.status === 'missing-key' ? '#fda4af' : '#fcd34d';
+    ctx.font = '700 11px Inter, system-ui, sans-serif';
+    ctx.fillText(
+      kitEvaluation.status === 'missing-key' ? 'MISSING REQUIRED GEAR' : 'KIT ADAPTATION NOTE',
+      noteX + 16,
+      noteY + 20
+    );
+
+    ctx.fillStyle = '#f4f4f5';
+    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    const noteText = kitEvaluation.adaptationNotes.join(' · ');
+    const lines = wrapCanvasText(ctx, noteText, noteW - 32).slice(0, 2);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, noteX + 16, noteY + 38 + idx * 15);
+    });
+  }
 
   canvas.toBlob((blob) => {
     if (blob) {

@@ -27,6 +27,14 @@ import {
   computeReflectorBounce,
   distanceFromSubjectFt,
 } from '../../utils/lightingPhysics';
+import {
+  evaluatePresetForKit,
+  hasBackdrop,
+  hasReflectorSurface,
+  hasUmbrellaModifier,
+  isReflectorOwned,
+  isStrobeOwned,
+} from '../../utils/kitMatcher';
 
 interface SliderRowProps {
   label: string;
@@ -91,6 +99,8 @@ export const ControlSidebar: React.FC = () => {
   const clearCustomGlb = useStudioStore((s) => s.clearCustomGlb);
   const updateCustomGlbCalibration = useStudioStore((s) => s.updateCustomGlbCalibration);
   const selectGear = useStudioStore((s) => s.selectGear);
+  const availableKit = useStudioStore((s) => s.availableKit);
+  const setMyKitDrawerOpen = useStudioStore((s) => s.setMyKitDrawerOpen);
 
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -127,6 +137,9 @@ export const ControlSidebar: React.FC = () => {
   const speedDistFt = distanceFromSubjectFt(speedlight.position);
   const activePresetDef = STUDIO_PRESETS[activePreset];
   const hasCustomGlb = Boolean(customSubject.url);
+  const kitEvaluation = evaluatePresetForKit(activePreset, availableKit);
+  const strobeOwned = isStrobeOwned(availableKit);
+  const reflectorOwned = isReflectorOwned(availableKit);
 
   return (
     <aside
@@ -149,8 +162,24 @@ export const ControlSidebar: React.FC = () => {
             {activePresetDef.category === 'portrait' ? 'Portrait' : 'Beauty / Lash'}
           </span>
         </div>
-        <div className="mt-0.5 text-xs font-semibold text-zinc-100">
-          {activePresetDef.name}
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <div className="text-xs font-semibold text-zinc-100">{activePresetDef.name}</div>
+          <span
+            data-testid="sidebar-kit-status-badge"
+            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+              kitEvaluation.status === 'ready'
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : kitEvaluation.status === 'adapted'
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'bg-rose-500/20 text-rose-200'
+            }`}
+          >
+            {kitEvaluation.status === 'ready'
+              ? 'Kit Ready'
+              : kitEvaluation.status === 'adapted'
+                ? 'Adapted'
+                : 'Needs Gear'}
+          </span>
         </div>
         <p className="mt-0.5 text-[10.5px] leading-relaxed text-studio-muted">
           {activePresetDef.tagline}
@@ -194,22 +223,39 @@ export const ControlSidebar: React.FC = () => {
               </span>
             </div>
 
+            {!strobeOwned && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[10.5px] text-rose-200">
+                <span>Disabled in My Kit</span>
+                <button
+                  type="button"
+                  onClick={() => setMyKitDrawerOpen(true)}
+                  className="font-semibold text-amber-200 underline underline-offset-2 hover:text-amber-100"
+                >
+                  Edit My Kit
+                </button>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-zinc-300">Modifier Surface</div>
               <div className="grid grid-cols-3 gap-1">
                 {(['shoot-through', 'white-bounce', 'silver-bounce'] as UmbrellaModifier[]).map(
                   (mod) => {
                     const active = keyLight.modifier === mod;
+                    const inKit = hasUmbrellaModifier(availableKit, mod);
                     return (
                       <button
                         key={mod}
                         type="button"
                         data-testid={`key-mod-${mod}`}
                         onClick={() => updateKeyLight({ modifier: mod })}
+                        title={inKit ? UMBRELLA_OPTICS[mod].description : 'Not checked in My Kit'}
                         className={`rounded-md border px-2 py-1.5 text-[10.5px] font-medium transition ${
                           active
                             ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
-                            : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                            : inKit
+                              ? 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                              : 'border-studio-border/50 bg-studio-bg/40 text-zinc-600 hover:text-zinc-400'
                         }`}
                       >
                         {UMBRELLA_OPTICS[mod].label}
@@ -333,6 +379,22 @@ export const ControlSidebar: React.FC = () => {
               </span>
             </div>
 
+            {!availableKit.speedlight && (
+              <div
+                data-testid="speedlight-unowned-notice"
+                className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[10.5px] text-amber-200"
+              >
+                <span>Speedlight unchecked in My Kit (0%)</span>
+                <button
+                  type="button"
+                  onClick={() => setMyKitDrawerOpen(true)}
+                  className="font-semibold text-amber-100 underline underline-offset-2 hover:text-white"
+                >
+                  Edit Kit
+                </button>
+              </div>
+            )}
+
             <SliderRow
               label="Flash Power"
               valueText={`${Math.round(speedlight.power)}%`}
@@ -340,6 +402,7 @@ export const ControlSidebar: React.FC = () => {
               max={100}
               value={speedlight.power}
               onChange={(v) => updateSpeedlight({ power: v })}
+              testId="speedlight-power-slider"
             />
 
             <div className="space-y-1.5">
@@ -457,11 +520,25 @@ export const ControlSidebar: React.FC = () => {
               </span>
             </div>
 
+            {!reflectorOwned && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[10.5px] text-amber-200">
+                <span>Reflector unchecked in My Kit</span>
+                <button
+                  type="button"
+                  onClick={() => setMyKitDrawerOpen(true)}
+                  className="font-semibold text-amber-100 underline underline-offset-2 hover:text-white"
+                >
+                  Edit Kit
+                </button>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-zinc-300">Reflector Surface</div>
               <div className="grid grid-cols-4 gap-1">
                 {(['off', 'white', 'silver', 'gold'] as ReflectorSurface[]).map((surf) => {
                   const active = reflector.surface === surf;
+                  const inKit = hasReflectorSurface(availableKit, surf);
                   const swatchBg =
                     surf === 'off'
                       ? '#1f242e'
@@ -476,10 +553,13 @@ export const ControlSidebar: React.FC = () => {
                       type="button"
                       data-testid={`ref-surface-${surf}`}
                       onClick={() => updateReflector({ surface: surf })}
+                      title={inKit ? REFLECTOR_PROPS[surf].label : 'Not checked in My Kit'}
                       className={`flex flex-col items-center gap-1 rounded-md border py-1.5 text-[10.5px] font-medium transition ${
                         active
                           ? 'border-studio-accent/70 bg-studio-accent/20 text-amber-100'
-                          : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                          : inKit
+                            ? 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
+                            : 'border-studio-border/50 bg-studio-bg/40 text-zinc-600 hover:text-zinc-400'
                       }`}
                     >
                       <span
@@ -865,6 +945,7 @@ export const ControlSidebar: React.FC = () => {
               {(['dark-gray', 'warm-beige', 'pure-white'] as BackdropPresetId[]).map((bdId) => {
                 const bd = BACKDROP_PRESETS[bdId];
                 const active = backdrop === bdId;
+                const inKit = hasBackdrop(availableKit, bdId);
                 return (
                   <button
                     key={bdId}
@@ -874,15 +955,24 @@ export const ControlSidebar: React.FC = () => {
                     className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition ${
                       active
                         ? 'border-studio-accent/70 bg-studio-accent/15 text-amber-100'
-                        : 'border-studio-border bg-studio-bg text-zinc-300 hover:border-zinc-600'
+                        : inKit
+                          ? 'border-studio-border bg-studio-bg text-zinc-300 hover:border-zinc-600'
+                          : 'border-studio-border/50 bg-studio-bg/45 text-zinc-500 hover:border-zinc-600'
                     }`}
                   >
                     <span
                       className="h-6 w-6 shrink-0 rounded-md border border-white/20 shadow-inner"
                       style={{ backgroundColor: bd.swatch }}
                     />
-                    <div>
-                      <div className="text-xs font-semibold">{bd.label}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">{bd.label}</span>
+                        {!inKit && (
+                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] text-zinc-400">
+                            Not in Kit
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-studio-muted">
                         Seamless paper cyclorama · 4.0 ft behind subject
                       </div>
@@ -904,7 +994,7 @@ export const ControlSidebar: React.FC = () => {
                 Tip: Drag and drop any custom <span className="font-mono text-zinc-300">.glb</span>{' '}
                 or <span className="font-mono text-zinc-300">.gltf</span> portrait bust in the{' '}
                 <span className="text-zinc-200">Subject</span> tab to test real client or scanned
-                models under all 6 lighting setups.
+                models under all 8 lighting setups.
               </p>
             </div>
           </div>

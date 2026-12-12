@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { animatedStudioState, stepAnimatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
+import { isReflectorOwned, isStrobeOwned } from '../../utils/kitMatcher';
 import { BackdropSweep } from './BackdropSweep';
 import { BeautySubject } from '../subject/BeautySubject';
 import { StrobeUmbrella } from '../gear/StrobeUmbrella';
@@ -25,6 +26,7 @@ interface StudioSceneContentProps {
  */
 const GearTransformGizmo: React.FC = () => {
   const selectedGear = useStudioStore((s) => s.selectedGear);
+  const availableKit = useStudioStore((s) => s.availableKit);
   const gizmoMode = useStudioStore((s) => s.gizmoMode);
   const setIsDraggingGizmo = useStudioStore((s) => s.setIsDraggingGizmo);
   const updateKeyLight = useStudioStore((s) => s.updateKeyLight);
@@ -57,7 +59,13 @@ const GearTransformGizmo: React.FC = () => {
     }
   });
 
-  if (!selectedGear || selectedGear === 'camera') {
+  if (
+    !selectedGear ||
+    selectedGear === 'camera' ||
+    (selectedGear === 'key' && !isStrobeOwned(availableKit)) ||
+    (selectedGear === 'speedlight' && !availableKit.speedlight) ||
+    (selectedGear === 'reflector' && !isReflectorOwned(availableKit))
+  ) {
     return null;
   }
 

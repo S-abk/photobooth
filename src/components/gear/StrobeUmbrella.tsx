@@ -3,6 +3,7 @@ import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
+import { isStrobeOwned } from '../../utils/kitMatcher';
 import { UMBRELLA_OPTICS, computeKeyLightAim } from '../../utils/lightingPhysics';
 import { getWebGLCapabilities } from '../../utils/webglSupport';
 
@@ -15,11 +16,12 @@ const Z_FORWARD = new THREE.Vector3(0, 0, 1);
 
 export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
   const modifier = useStudioStore((s) => s.keyLight.modifier);
+  const owned = useStudioStore((s) => isStrobeOwned(s.availableKit));
   const selectedGear = useStudioStore((s) => s.selectedGear);
   const selectGear = useStudioStore((s) => s.selectGear);
   const showLightCones = useStudioStore((s) => s.showLightCones);
 
-  const isSelected = mode === 'studio' && selectedGear === 'key';
+  const isSelected = owned && mode === 'studio' && selectedGear === 'key';
   const optics = UMBRELLA_OPTICS[modifier];
   const shadowSize = useMemo(() => getWebGLCapabilities().shadowMapSize, []);
 
@@ -62,9 +64,10 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
 
   useFrame(() => {
     const keyPos = animatedStudioState.keyPos;
-    const power01 = animatedStudioState.keyPower / 100;
+    const power01 = owned ? animatedStudioState.keyPower / 100 : 0;
 
     if (rootRef.current) {
+      rootRef.current.visible = owned;
       rootRef.current.position.set(keyPos[0], 0, keyPos[2]);
     }
     if (riserRef.current) {
@@ -126,7 +129,7 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
   });
 
   const handleSelect = (e: ThreeEvent<MouseEvent>) => {
-    if (mode !== 'studio') return;
+    if (mode !== 'studio' || !owned) return;
     e.stopPropagation();
     selectGear('key');
   };

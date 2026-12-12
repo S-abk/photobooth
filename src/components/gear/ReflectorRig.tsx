@@ -3,6 +3,7 @@ import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
+import { isReflectorOwned } from '../../utils/kitMatcher';
 import {
   REFLECTOR_PROPS,
   computeReflectorBounce,
@@ -70,13 +71,15 @@ function createCurvedReflectorGeometry(): THREE.BufferGeometry {
 
 export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
   const surface = useStudioStore((s) => s.reflector.surface);
+  const owned = useStudioStore((s) => isReflectorOwned(s.availableKit));
   const keyModifier = useStudioStore((s) => s.keyLight.modifier);
   const selectedGear = useStudioStore((s) => s.selectedGear);
   const selectGear = useStudioStore((s) => s.selectGear);
   const showLightCones = useStudioStore((s) => s.showLightCones);
 
-  const isSelected = mode === 'studio' && selectedGear === 'reflector';
-  const refProps = REFLECTOR_PROPS[surface];
+  const isSelected = owned && mode === 'studio' && selectedGear === 'reflector';
+  const effectiveSurface = owned ? surface : 'off';
+  const refProps = REFLECTOR_PROPS[effectiveSurface];
 
   const rootRef = useRef<THREE.Group>(null);
   const riserRef = useRef<THREE.Mesh>(null);
@@ -103,6 +106,7 @@ export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
     const yaw = animatedStudioState.refYaw;
 
     if (rootRef.current) {
+      rootRef.current.visible = owned;
       rootRef.current.position.set(pos[0], 0, pos[2]);
     }
     if (riserRef.current) {
@@ -136,7 +140,7 @@ export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
         modifier: keyModifier,
       },
       {
-        surface,
+        surface: effectiveSurface,
         position: pos,
         tiltAngle: tilt,
         yawAngle: yaw,
@@ -167,17 +171,17 @@ export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
       frontMatRef.current.roughness = refProps.roughness;
       frontMatRef.current.emissive.set(refProps.emissiveTint);
       frontMatRef.current.emissiveIntensity =
-        surface === 'off' ? 0 : bounce.emissiveIntensity;
+        effectiveSurface === 'off' ? 0 : bounce.emissiveIntensity;
     }
 
     if (bounceArrowRef.current) {
       bounceArrowRef.current.visible =
-        mode === 'studio' && showLightCones && surface !== 'off' && bounce.bouncePercent > 1;
+        owned && mode === 'studio' && showLightCones && effectiveSurface !== 'off' && bounce.bouncePercent > 1;
     }
   });
 
   const handleSelect = (e: ThreeEvent<MouseEvent>) => {
-    if (mode !== 'studio') return;
+    if (mode !== 'studio' || !owned) return;
     e.stopPropagation();
     selectGear('reflector');
   };

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { BACKDROP_PRESETS, BACKDROP_Z } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
+import { isReflectorOwned, isStrobeOwned } from '../../utils/kitMatcher';
 import {
   UMBRELLA_OPTICS,
   computeKeyLightAim,
@@ -27,8 +28,13 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
   const reflector = useStudioStore((s) => s.reflector);
   const subject = useStudioStore((s) => s.subject);
   const camera = useStudioStore((s) => s.camera);
+  const availableKit = useStudioStore((s) => s.availableKit);
   const selectedGear = useStudioStore((s) => s.selectedGear);
   const selectGear = useStudioStore((s) => s.selectGear);
+
+  const strobeOwned = isStrobeOwned(availableKit);
+  const speedOwned = availableKit.speedlight;
+  const reflectorOwned = isReflectorOwned(availableKit);
 
   // SVG viewport: 256 x 244, mapping X: [-5.2, 5.2] ft, Z: [-4.8, 6.8] ft
   const W = 256;
@@ -202,10 +208,10 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
         </text>
 
         {/* Light Beam Wedges */}
-        {keyLight.power > 0 && (
+        {strobeOwned && keyLight.power > 0 && (
           <path d={keyWedge} fill="#fbbf24" fillOpacity={0.14} />
         )}
-        {speedlight.power > 0 && (
+        {speedOwned && speedlight.power > 0 && (
           <path
             d={speedWedge}
             fill={speedlight.aimMode === 'backdrop' ? '#38bdf8' : '#c084fc'}
@@ -236,98 +242,113 @@ export const FloorplanOverlay: React.FC<FloorplanOverlayProps> = ({ expanded = f
         </g>
 
         {/* Reflector Marker */}
-        <g
-          className="cursor-pointer"
-          onClick={() => selectGear('reflector')}
-        >
-          <line
-            x1={refX1}
-            y1={refY1}
-            x2={refX2}
-            y2={refY2}
-            stroke={
-              reflector.surface === 'off'
-                ? '#475569'
-                : reflector.surface === 'gold'
-                  ? '#f59e0b'
-                  : reflector.surface === 'silver'
-                    ? '#bae6fd'
-                    : '#f8fafc'
-            }
-            strokeWidth={selectedGear === 'reflector' ? 4.5 : 3.2}
-            strokeLinecap="round"
-          />
-          {selectedGear === 'reflector' && (
-            <circle
-              cx={toSvgX(reflector.position[0])}
-              cy={toSvgY(reflector.position[2])}
-              r={10}
-              fill="none"
-              stroke="#38bdf8"
-              strokeWidth={1.2}
-            />
-          )}
-          <text
-            x={toSvgX(reflector.position[0]) + (reflector.position[0] < -0.5 ? -8 : 12)}
-            y={toSvgY(reflector.position[2]) + 3}
-            fill="#cbd5e1"
-            fontSize="8.5"
-            fontFamily="monospace"
-            textAnchor={reflector.position[0] < -0.5 ? 'end' : 'start'}
+        {reflectorOwned && (
+          <g
+            className="cursor-pointer"
+            opacity={reflector.surface === 'off' ? 0.35 : 1}
+            data-testid="floorplan-reflector"
+            onClick={() => selectGear('reflector')}
           >
-            REF {refDist.toFixed(1)}&apos;
-          </text>
-        </g>
+            <line
+              x1={refX1}
+              y1={refY1}
+              x2={refX2}
+              y2={refY2}
+              stroke={
+                reflector.surface === 'off'
+                  ? '#475569'
+                  : reflector.surface === 'gold'
+                    ? '#f59e0b'
+                    : reflector.surface === 'silver'
+                      ? '#bae6fd'
+                      : '#f8fafc'
+              }
+              strokeWidth={selectedGear === 'reflector' ? 4.5 : 3.2}
+              strokeLinecap="round"
+            />
+            {selectedGear === 'reflector' && (
+              <circle
+                cx={toSvgX(reflector.position[0])}
+                cy={toSvgY(reflector.position[2])}
+                r={10}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth={1.2}
+              />
+            )}
+            <text
+              x={toSvgX(reflector.position[0]) + (reflector.position[0] < -0.5 ? -8 : 12)}
+              y={toSvgY(reflector.position[2]) + 3}
+              fill="#cbd5e1"
+              fontSize="8.5"
+              fontFamily="monospace"
+              textAnchor={reflector.position[0] < -0.5 ? 'end' : 'start'}
+            >
+              REF {refDist.toFixed(1)}&apos;
+            </text>
+          </g>
+        )}
 
         {/* Speedlight Marker */}
-        <g
-          className="cursor-pointer"
-          onClick={() => selectGear('speedlight')}
-        >
-          <rect
-            x={toSvgX(speedlight.position[0]) - 5}
-            y={toSvgY(speedlight.position[2]) - 5}
-            width={10}
-            height={10}
-            rx={2}
-            fill={speedlight.aimMode === 'backdrop' ? '#38bdf8' : '#c084fc'}
-            stroke={selectedGear === 'speedlight' ? '#ffffff' : '#0b0d11'}
-            strokeWidth={1.6}
-          />
-          <text
-            x={toSvgX(speedlight.position[0]) + (speedlight.position[0] < -0.3 ? -9 : 9)}
-            y={toSvgY(speedlight.position[2]) + 3}
-            fill={speedlight.aimMode === 'backdrop' ? '#7dd3fc' : '#d8b4fe'}
-            fontSize="8.5"
-            fontFamily="monospace"
-            textAnchor={speedlight.position[0] < -0.3 ? 'end' : 'start'}
+        {speedOwned && (
+          <g
+            className="cursor-pointer"
+            opacity={speedlight.power <= 0 ? 0.35 : 1}
+            data-testid="floorplan-speedlight"
+            onClick={() => selectGear('speedlight')}
           >
-            SL {speedlight.zoomMm}mm
-          </text>
-        </g>
+            <rect
+              x={toSvgX(speedlight.position[0]) - 5}
+              y={toSvgY(speedlight.position[2]) - 5}
+              width={10}
+              height={10}
+              rx={2}
+              fill={speedlight.aimMode === 'backdrop' ? '#38bdf8' : '#c084fc'}
+              stroke={selectedGear === 'speedlight' ? '#ffffff' : '#0b0d11'}
+              strokeWidth={1.6}
+            />
+            <text
+              x={toSvgX(speedlight.position[0]) + (speedlight.position[0] < -0.3 ? -9 : 9)}
+              y={toSvgY(speedlight.position[2]) + 3}
+              fill={speedlight.aimMode === 'backdrop' ? '#7dd3fc' : '#d8b4fe'}
+              fontSize="8.5"
+              fontFamily="monospace"
+              textAnchor={speedlight.position[0] < -0.3 ? 'end' : 'start'}
+            >
+              SL {speedlight.power > 0 ? `${speedlight.zoomMm}mm` : 'OFF'}
+            </text>
+          </g>
+        )}
 
         {/* Key Umbrella Marker */}
-        <g className="cursor-pointer" onClick={() => selectGear('key')}>
-          <circle
-            cx={toSvgX(keyLight.position[0])}
-            cy={toSvgY(keyLight.position[2])}
-            r={7.5}
-            fill="#f59e0b"
-            fillOpacity={0.9}
-            stroke={selectedGear === 'key' ? '#ffffff' : '#0b0d11'}
-            strokeWidth={selectedGear === 'key' ? 2 : 1.4}
-          />
-          <text
-            x={toSvgX(keyLight.position[0]) + 10}
-            y={toSvgY(keyLight.position[2]) + 3}
-            fill="#fde68a"
-            fontSize="8.5"
-            fontFamily="monospace"
-            fontWeight="600"
+        {strobeOwned && (
+          <g
+            className="cursor-pointer"
+            opacity={keyLight.power <= 0 ? 0.35 : 1}
+            data-testid="floorplan-key"
+            onClick={() => selectGear('key')}
           >
-            KEY {keyDist.toFixed(1)}&apos;
-          </text>
-        </g>
+            <circle
+              cx={toSvgX(keyLight.position[0])}
+              cy={toSvgY(keyLight.position[2])}
+              r={7.5}
+              fill="#f59e0b"
+              fillOpacity={0.9}
+              stroke={selectedGear === 'key' ? '#ffffff' : '#0b0d11'}
+              strokeWidth={selectedGear === 'key' ? 2 : 1.4}
+            />
+            <text
+              x={toSvgX(keyLight.position[0]) + 10}
+              y={toSvgY(keyLight.position[2]) + 3}
+              fill="#fde68a"
+              fontSize="8.5"
+              fontFamily="monospace"
+              fontWeight="600"
+            >
+              KEY {keyDist.toFixed(1)}&apos;
+            </text>
+          </g>
+        )}
 
         {/* Studio Camera Marker */}
         <g className="cursor-pointer" onClick={() => selectGear('camera')}>

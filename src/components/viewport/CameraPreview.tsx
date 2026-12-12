@@ -1,10 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Camera, Focus, Grid3X3, Maximize2, Minimize2, ScanEye, User } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  Focus,
+  Grid3X3,
+  Maximize2,
+  Minimize2,
+  ScanEye,
+  User,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { CAMERA_HEIGHT_FEET } from '../../data/presets';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CameraFramingMode, CameraHeightPreset, FocalLengthMm } from '../../types/studio';
+import { evaluatePresetForKit } from '../../utils/kitMatcher';
 import { computeStudioCameraTransform } from '../../utils/lightingPhysics';
 import { getCanvasGlOptions, getWebGLCapabilities } from '../../utils/webglSupport';
 import { CanvasErrorBoundary } from '../common/ErrorBoundaries';
@@ -84,6 +96,8 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
   const updateCamera = useStudioStore((s) => s.updateCamera);
   const previewLayout = useStudioStore((s) => s.previewLayout);
   const setPreviewLayout = useStudioStore((s) => s.setPreviewLayout);
+  const activePreset = useStudioStore((s) => s.activePreset);
+  const availableKit = useStudioStore((s) => s.availableKit);
 
   const webgl = useMemo(() => getWebGLCapabilities(), []);
   const glOptions = useMemo(
@@ -91,6 +105,21 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
     [webgl]
   );
   const [contextLost, setContextLost] = useState(false);
+
+  const kitEvaluation = useMemo(
+    () => evaluatePresetForKit(activePreset, availableKit),
+    [activePreset, availableKit]
+  );
+  const bannerKey = `${activePreset}:${kitEvaluation.status}:${kitEvaluation.adaptationNotes.join('|')}`;
+  const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
+  const showAdaptationBanner =
+    kitEvaluation.status === 'adapted' &&
+    kitEvaluation.adaptationNotes.length > 0 &&
+    dismissedBannerKey !== bannerKey;
+  const showMissingBanner =
+    kitEvaluation.status === 'missing-key' &&
+    kitEvaluation.adaptationNotes.length > 0 &&
+    dismissedBannerKey !== bannerKey;
 
   const tf = computeStudioCameraTransform(cameraState);
   const evText =
@@ -201,6 +230,59 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
           </button>
         </div>
       </div>
+
+      {/* Dismissible 1-Line Kit Adaptation / Missing Gear Banner (visible in BOTH 3D & WebGL-fallback views) */}
+      {showAdaptationBanner && (
+        <div
+          data-testid="kit-adaptation-banner"
+          className="flex items-center gap-2 border-b border-amber-500/35 bg-amber-500/12 px-3 py-1.5 text-[11px] text-amber-100"
+          title={kitEvaluation.adaptationNotes.join(' ')}
+        >
+          <Wrench className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+          <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-amber-200">
+            Kit Adapted
+          </span>
+          <span className="min-w-0 flex-1 truncate text-amber-100/95">
+            {kitEvaluation.adaptationNotes.join(' · ')}
+          </span>
+          <button
+            type="button"
+            data-testid="dismiss-adaptation-banner"
+            onClick={() => setDismissedBannerKey(bannerKey)}
+            className="shrink-0 rounded p-0.5 text-amber-300/80 transition hover:bg-amber-500/20 hover:text-amber-100"
+            title="Dismiss adaptation note"
+            aria-label="Dismiss kit adaptation note"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {showMissingBanner && (
+        <div
+          data-testid="kit-missing-banner"
+          className="flex items-center gap-2 border-b border-rose-500/35 bg-rose-500/12 px-3 py-1.5 text-[11px] text-rose-100"
+          title={kitEvaluation.adaptationNotes.join(' ')}
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+          <span className="shrink-0 rounded bg-rose-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-rose-200">
+            Needs Gear
+          </span>
+          <span className="min-w-0 flex-1 truncate text-rose-100/95">
+            {kitEvaluation.adaptationNotes.join(' · ')}
+          </span>
+          <button
+            type="button"
+            data-testid="dismiss-missing-banner"
+            onClick={() => setDismissedBannerKey(bannerKey)}
+            className="shrink-0 rounded p-0.5 text-rose-300/80 transition hover:bg-rose-500/20 hover:text-rose-100"
+            title="Dismiss gear notice"
+            aria-label="Dismiss missing gear notice"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Live WebGL Camera Viewfinder (with per-viewport ErrorBoundary & non-WebGL Fallback) */}
       <div className="relative flex-1 min-h-0 bg-black" data-testid="camera-preview-canvas-wrap">

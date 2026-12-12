@@ -14,11 +14,12 @@ const Y_UP = new THREE.Vector3(0, 1, 0);
 
 export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
   const aimMode = useStudioStore((s) => s.speedlight.aimMode);
+  const owned = useStudioStore((s) => s.availableKit.speedlight);
   const selectedGear = useStudioStore((s) => s.selectedGear);
   const selectGear = useStudioStore((s) => s.selectGear);
   const showLightCones = useStudioStore((s) => s.showLightCones);
 
-  const isSelected = mode === 'studio' && selectedGear === 'speedlight';
+  const isSelected = owned && mode === 'studio' && selectedGear === 'speedlight';
   const rimShadowSize = useMemo(() => getWebGLCapabilities().rimShadowMapSize, []);
 
   const rootRef = useRef<THREE.Group>(null);
@@ -34,10 +35,11 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
 
   useFrame(() => {
     const pos = animatedStudioState.speedPos;
-    const power01 = animatedStudioState.speedPower / 100;
+    const power01 = owned ? animatedStudioState.speedPower / 100 : 0;
     const zoomMm = animatedStudioState.speedZoomMm;
 
     if (rootRef.current) {
+      rootRef.current.visible = owned;
       rootRef.current.position.set(pos[0], 0, pos[2]);
     }
     if (riserRef.current) {
@@ -94,7 +96,7 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
   });
 
   const handleSelect = (e: ThreeEvent<MouseEvent>) => {
-    if (mode !== 'studio') return;
+    if (mode !== 'studio' || !owned) return;
     e.stopPropagation();
     selectGear('speedlight');
   };

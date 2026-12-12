@@ -190,7 +190,7 @@ export function stepAnimatedStudioState(delta: number): void {
     animatedStudioState.floorColor.copy(tmpFloor);
   }
 
-  const discreteSig = `${s.keyLight.modifier}|${s.speedlight.aimMode}|${s.reflector.surface}|${s.backdrop}|${s.subject.skinTone}|${s.subject.skinOil}|${s.subject.lashStyle}`;
+  const discreteSig = `${s.keyLight.modifier}|${s.speedlight.aimMode}|${s.reflector.surface}|${s.backdrop}|${s.subject.skinTone}|${s.subject.skinOil}|${s.subject.lashStyle}|${s.availableKit.strobeUmbrella}|${s.availableKit.speedlight}|${s.availableKit.reflector}`;
   if (discreteSig !== lastDiscreteSignature) {
     lastDiscreteSignature = discreteSig;
     moved = true;

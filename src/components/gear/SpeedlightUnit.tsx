@@ -5,6 +5,7 @@ import { animatedStudioState } from '../../store/animatedStudioState';
 import { useStudioStore } from '../../store/useStudioStore';
 import { computeSpeedlightAim, zoomMmToSpotAngleRad } from '../../utils/lightingPhysics';
 import { getWebGLCapabilities } from '../../utils/webglSupport';
+import { StudioStandBase } from './StudioStandBase';
 
 interface SpeedlightUnitProps {
   mode: 'studio' | 'preview';
@@ -44,9 +45,10 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
       rootRef.current.position.set(pos[0], 0, pos[2]);
     }
     if (riserRef.current) {
-      const h = Math.max(1.0, pos[1] - 0.25);
+      const baseY = 0.28;
+      const h = Math.max(0.7, pos[1] - 0.25 - baseY);
       riserRef.current.scale.set(1, h, 1);
-      riserRef.current.position.y = h * 0.5;
+      riserRef.current.position.y = baseY + h * 0.5;
     }
 
     const { forward, target } = computeSpeedlightAim({
@@ -120,25 +122,15 @@ export const SpeedlightUnit: React.FC<SpeedlightUnitProps> = ({ mode }) => {
       <group ref={rootRef} onClick={handleSelect}>
         {/* Compact Light Stand Base (Studio View only) */}
         {mode === 'studio' && (
-          <group position={[0, 0.02, 0]}>
-            {[0, 1, 2].map((idx) => {
-              const ang = (idx / 3) * Math.PI * 2 + 0.8;
-              return (
-                <group key={idx} rotation={[0, ang, 0]}>
-                  <mesh position={[0, 0.25, 0.38]} rotation={[0.98, 0, 0]} castShadow>
-                    <cylinderGeometry args={[0.017, 0.02, 0.92, 8]} />
-                    <meshStandardMaterial color="#181b22" roughness={0.55} metalness={0.65} />
-                  </mesh>
-                </group>
-              );
-            })}
-            {isSelected && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-                <ringGeometry args={[0.78, 0.88, 40]} />
-                <meshBasicMaterial color="#38bdf8" transparent opacity={0.85} depthWrite={false} />
-              </mesh>
-            )}
-          </group>
+          <StudioStandBase
+            collarY={0.7}
+            rTop={0.045}
+            rFoot={0.82}
+            legRadius={0.019}
+            angleOffset={0.8}
+            showSpreaders
+            isSelected={isSelected}
+          />
         )}
 
         {/* Compact Stand Riser */}

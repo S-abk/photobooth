@@ -6,6 +6,7 @@ import { useStudioStore } from '../../store/useStudioStore';
 import { isAnyKeyLightOwned } from '../../utils/kitMatcher';
 import { UMBRELLA_OPTICS, computeKeyLightAim } from '../../utils/lightingPhysics';
 import { getWebGLCapabilities } from '../../utils/webglSupport';
+import { StudioStandBase } from './StudioStandBase';
 
 interface StrobeUmbrellaProps {
   mode: 'studio' | 'preview';
@@ -108,9 +109,10 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
       rootRef.current.position.set(keyPos[0], 0, keyPos[2]);
     }
     if (riserRef.current) {
-      const h = Math.max(1.2, keyPos[1]);
+      const baseY = 0.34;
+      const h = Math.max(0.8, keyPos[1] - baseY);
       riserRef.current.scale.set(1, h, 1);
-      riserRef.current.position.y = h * 0.5;
+      riserRef.current.position.y = baseY + h * 0.5;
     }
 
     const { forward, target } = computeKeyLightAim({
@@ -222,39 +224,18 @@ export const StrobeUmbrella: React.FC<StrobeUmbrellaProps> = ({ mode }) => {
 
       {/* Floor-anchored Rig (Light Stand for Strobe Modifiers; Wall/Floor Architectural Frame for Window Light) */}
       <group ref={rootRef} onClick={handleSelect}>
-        {/* Tripod Stand Base & Riser (Studio View only, hidden for Window Natural Light) */}
+        {/* Heavy Light Stand Base & Telescoping Riser (Studio View only, hidden for Window Natural Light) */}
         {mode === 'studio' && !isWindow && (
           <>
-            <group position={[0, 0.02, 0]}>
-              {[0, 1, 2].map((idx) => {
-                const ang = (idx / 3) * Math.PI * 2 + 0.3;
-                return (
-                  <group key={idx} rotation={[0, ang, 0]}>
-                    <mesh position={[0, 0.34, 0.52]} rotation={[0.98, 0, 0]} castShadow>
-                      <cylinderGeometry args={[0.022, 0.025, 1.25, 8]} />
-                      <meshStandardMaterial color="#181b22" roughness={0.55} metalness={0.65} />
-                    </mesh>
-                    {/* Rubber foot */}
-                    <mesh position={[0, 0.02, 1.03]}>
-                      <cylinderGeometry args={[0.035, 0.04, 0.05, 8]} />
-                      <meshStandardMaterial color="#0f1116" roughness={0.9} />
-                    </mesh>
-                  </group>
-                );
-              })}
-              {/* Center spider hub */}
-              <mesh position={[0, 0.68, 0]}>
-                <cylinderGeometry args={[0.06, 0.065, 0.14, 14]} />
-                <meshStandardMaterial color="#232833" roughness={0.45} metalness={0.7} />
-              </mesh>
-              {/* Selection floor ring */}
-              {isSelected && (
-                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-                  <ringGeometry args={[1.05, 1.16, 48]} />
-                  <meshBasicMaterial color="#38bdf8" transparent opacity={0.85} depthWrite={false} />
-                </mesh>
-              )}
-            </group>
+            <StudioStandBase
+              collarY={0.86}
+              rTop={0.055}
+              rFoot={1.06}
+              legRadius={0.024}
+              angleOffset={0.3}
+              showSpreaders
+              isSelected={isSelected}
+            />
 
             {/* Telescoping Stand Riser */}
             <mesh ref={riserRef} position={[0, 2.5, 0]} castShadow>

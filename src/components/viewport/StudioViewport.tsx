@@ -11,15 +11,16 @@ import { StudioSceneContent } from '../scene/StudioSceneContent';
 import { FloorplanOverlay } from './FloorplanOverlay';
 import { WebGLFallbackView } from './WebGLFallbackView';
 
-type StudioCamPreset = 'three-quarter' | 'side' | 'overhead';
+type StudioCamPreset = 'three-quarter' | 'side' | 'overhead' | 'low-floor';
 
 const STUDIO_CAM_VIEWS: Record<
   StudioCamPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
   'three-quarter': { pos: [8.4, 7.2, 10.6], target: [0, 4.1, 0.3] },
-  side: { pos: [10.6, 4.8, 0.8], target: [0, 4.2, -0.2] },
+  side: { pos: [12.4, 4.4, 1.8], target: [0, 3.6, 1.5] },
   overhead: { pos: [0.01, 14.8, 4.2], target: [0, 2.5, 0.2] },
+  'low-floor': { pos: [11.8, 1.55, 4.4], target: [0, 1.05, 1.7] },
 };
 
 const StudioOrbitController: React.FC<{
@@ -175,11 +176,13 @@ export const StudioViewport: React.FC = () => {
                 ['three-quarter', '3/4'],
                 ['side', 'Side'],
                 ['overhead', 'Top'],
+                ['low-floor', 'Floor'],
               ] as const
             ).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
+                data-testid={`studio-cam-${id}`}
                 onClick={() => setCamTrigger((p) => ({ preset: id, nonce: p.nonce + 1 }))}
                 className="rounded px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:bg-studio-surface hover:text-zinc-100"
               >

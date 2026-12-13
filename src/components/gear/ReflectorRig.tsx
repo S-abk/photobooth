@@ -9,6 +9,7 @@ import {
   computeReflectorBounce,
   computeReflectorNormal,
 } from '../../utils/lightingPhysics';
+import { StudioStandBase } from './StudioStandBase';
 
 interface ReflectorRigProps {
   mode: 'studio' | 'preview';
@@ -110,9 +111,10 @@ export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
       rootRef.current.position.set(pos[0], 0, pos[2]);
     }
     if (riserRef.current) {
-      const h = Math.max(0.8, pos[1] - 0.12);
+      const baseY = 0.25;
+      const h = Math.max(0.55, pos[1] - 0.12 - baseY);
       riserRef.current.scale.set(1, h, 1);
-      riserRef.current.position.y = h * 0.5;
+      riserRef.current.position.y = baseY + h * 0.5;
     }
 
     const normal = computeReflectorNormal({
@@ -202,25 +204,15 @@ export const ReflectorRig: React.FC<ReflectorRigProps> = ({ mode }) => {
       <group ref={rootRef} onClick={handleSelect}>
         {/* Low Studio Stand Base (Studio View only) */}
         {mode === 'studio' && (
-          <group position={[0, 0.02, 0]}>
-            {[0, 1, 2].map((idx) => {
-              const ang = (idx / 3) * Math.PI * 2 + 0.5;
-              return (
-                <group key={idx} rotation={[0, ang, 0]}>
-                  <mesh position={[0, 0.22, 0.34]} rotation={[1.0, 0, 0]} castShadow>
-                    <cylinderGeometry args={[0.016, 0.02, 0.8, 8]} />
-                    <meshStandardMaterial color="#181b22" roughness={0.55} metalness={0.65} />
-                  </mesh>
-                </group>
-              );
-            })}
-            {isSelected && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-                <ringGeometry args={[0.72, 0.82, 40]} />
-                <meshBasicMaterial color="#38bdf8" transparent opacity={0.85} depthWrite={false} />
-              </mesh>
-            )}
-          </group>
+          <StudioStandBase
+            collarY={0.62}
+            rTop={0.044}
+            rFoot={0.76}
+            legRadius={0.018}
+            angleOffset={0.5}
+            showSpreaders
+            isSelected={isSelected}
+          />
         )}
 
         {/* Stand Riser */}

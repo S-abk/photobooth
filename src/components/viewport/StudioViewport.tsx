@@ -228,6 +228,7 @@ export const StudioViewport: React.FC = () => {
                 onClick={() => selectGear(null)}
                 className="ml-0.5 rounded p-0.5 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
                 title="Deselect (Esc)"
+                aria-label="Deselect gear"
               >
                 <X className="h-3 w-3" />
               </button>

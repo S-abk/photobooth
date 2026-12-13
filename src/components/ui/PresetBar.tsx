@@ -50,7 +50,7 @@ const KitCheckboxRow: React.FC<KitCheckboxRowProps> = ({
   compact = false,
 }) => (
   <label
-    className={`flex select-none items-center gap-2 rounded-md border transition ${
+    className={`flex select-none items-center gap-2 rounded-md border transition focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber-400 ${
       compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[11.5px]'
     } ${
       disabled
@@ -560,6 +560,8 @@ export const PresetBar: React.FC = () => {
               : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
           }`}
           title="Toggle 3D Light Beam Cones"
+          aria-label="Toggle 3D Light Beam Cones"
+          aria-pressed={showLightCones}
         >
           <Cone className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Cones</span>
@@ -574,6 +576,8 @@ export const PresetBar: React.FC = () => {
               : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
           }`}
           title="Toggle 2D Top-Down Floorplan"
+          aria-label="Toggle 2D Top-Down Floorplan"
+          aria-pressed={showFloorplan}
         >
           <Map className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Floorplan</span>
@@ -585,6 +589,7 @@ export const PresetBar: React.FC = () => {
           data-testid="reset-preset-btn"
           className="flex items-center gap-1 rounded-lg border border-studio-border bg-studio-bg px-2 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-studio-surface hover:text-white"
           title="Reset current preset positions & settings"
+          aria-label="Reset current preset"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Reset</span>
@@ -687,6 +692,8 @@ export const PresetBar: React.FC = () => {
             data-testid="toggle-sidebar-btn"
             className="rounded-lg border border-studio-border bg-studio-bg p-1.5 text-zinc-300 transition hover:border-zinc-500 hover:text-white"
             title={sidebarOpen ? 'Collapse Controls Panel' : 'Expand Controls Panel'}
+            aria-label={sidebarOpen ? 'Collapse Controls Panel' : 'Expand Controls Panel'}
+            aria-expanded={sidebarOpen}
           >
             {sidebarOpen ? (
               <PanelRightClose className="h-4 w-4" />

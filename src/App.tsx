@@ -10,12 +10,23 @@ export const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-studio-bg text-zinc-100">
+      <a
+        href="#main-studio"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-amber-500 focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-slate-950 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-white"
+      >
+        Skip to studio workspace
+      </a>
+
       {/* Top Lash Preset & Export Bar */}
       <PresetBar />
 
       {/* Main Split-Screen Studio Workspace + Collapsible Inspector */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <main className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
+        <main
+          id="main-studio"
+          tabIndex={-1}
+          className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden focus:outline-none"
+        >
           {previewLayout === 'split' ? (
             <div className="grid h-full w-full grid-cols-1 lg:grid-cols-12">
               {/* Main Orbitable 3D Studio Viewport */}

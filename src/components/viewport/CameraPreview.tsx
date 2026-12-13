@@ -212,6 +212,8 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
                 : 'border-studio-border bg-studio-bg text-zinc-400 hover:text-zinc-200'
             }`}
             title="Toggle Composition & Eye-Line Guides"
+            aria-label="Toggle Composition & Eye-Line Guides"
+            aria-pressed={cameraState.showGuides}
           >
             <Grid3X3 className="h-3.5 w-3.5" />
           </button>
@@ -221,6 +223,9 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
             onClick={() => setPreviewLayout(previewLayout === 'split' ? 'pip' : 'split')}
             className="rounded-md border border-studio-border bg-studio-bg p-1 text-zinc-400 transition hover:text-zinc-200"
             title={previewLayout === 'split' ? 'Switch to Picture-in-Picture' : 'Dock Split-Screen'}
+            aria-label={
+              previewLayout === 'split' ? 'Switch to Picture-in-Picture' : 'Dock Split-Screen'
+            }
           >
             {previewLayout === 'split' ? (
               <Minimize2 className="h-3.5 w-3.5" />
@@ -413,10 +418,14 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({ compact = false })
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-studio-muted">
+          <label
+            htmlFor="camera-exposure-slider"
+            className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-studio-muted"
+          >
             Exposure / ISO
-          </span>
+          </label>
           <input
+            id="camera-exposure-slider"
             type="range"
             min={-2}
             max={2}

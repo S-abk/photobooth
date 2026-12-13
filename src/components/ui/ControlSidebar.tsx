@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import {
   AlertCircle,
   Box,
@@ -37,6 +37,7 @@ import {
 } from '../../utils/kitMatcher';
 
 interface SliderRowProps {
+  id?: string;
   label: string;
   valueText: string;
   min: number;
@@ -49,6 +50,7 @@ interface SliderRowProps {
 }
 
 const SliderRow: React.FC<SliderRowProps> = ({
+  id,
   label,
   valueText,
   min,
@@ -58,25 +60,33 @@ const SliderRow: React.FC<SliderRowProps> = ({
   onChange,
   hint,
   testId,
-}) => (
-  <div className="space-y-1">
-    <div className="flex items-center justify-between text-[11px]">
-      <span className="font-medium text-zinc-300">{label}</span>
-      <span className="font-mono text-[11px] tabular-nums text-amber-200">{valueText}</span>
+}) => {
+  const reactId = useId();
+  const sliderId = id ?? testId ?? `slider-${reactId.replace(/:/g, '')}`;
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[11px]">
+        <label htmlFor={sliderId} className="font-medium text-zinc-300">
+          {label}
+        </label>
+        <span className="font-mono text-[11px] tabular-nums text-amber-200">{valueText}</span>
+      </div>
+      <input
+        id={sliderId}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        data-testid={testId}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+        className="studio-slider"
+      />
+      {hint && <p className="text-[10px] leading-snug text-studio-muted">{hint}</p>}
     </div>
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      data-testid={testId}
-      onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="studio-slider"
-    />
-    {hint && <p className="text-[10px] leading-snug text-studio-muted">{hint}</p>}
-  </div>
-);
+  );
+};
 
 export const ControlSidebar: React.FC = () => {
   const sidebarOpen = useStudioStore((s) => s.sidebarOpen);
@@ -349,6 +359,7 @@ export const ControlSidebar: React.FC = () => {
                 3D Position (Feet)
               </div>
               <SliderRow
+                id="key-pos-x"
                 label="Left / Right (X)"
                 valueText={`${keyLight.position[0] >= 0 ? '+' : ''}${keyLight.position[0].toFixed(2)} ft`}
                 min={-5.5}
@@ -360,6 +371,7 @@ export const ControlSidebar: React.FC = () => {
                 }
               />
               <SliderRow
+                id="key-pos-y"
                 label="Stand Height (Y)"
                 valueText={`${keyLight.position[1].toFixed(2)} ft`}
                 min={2.5}
@@ -371,6 +383,7 @@ export const ControlSidebar: React.FC = () => {
                 }
               />
               <SliderRow
+                id="key-pos-z"
                 label="Back / Front (Z)"
                 valueText={`${keyLight.position[2].toFixed(2)} ft`}
                 min={-1.5}
@@ -714,6 +727,7 @@ export const ControlSidebar: React.FC = () => {
                 ref={fileInputRef}
                 type="file"
                 accept=".glb,.gltf"
+                aria-label="Upload custom 3D subject model (.glb or .gltf)"
                 data-testid="glb-file-input"
                 className="hidden"
                 onChange={(e) => handleFilesSelected(e.target.files)}
@@ -725,7 +739,10 @@ export const ControlSidebar: React.FC = () => {
                 data-testid="glb-dropzone"
                 onClick={() => fileInputRef.current?.click()}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -1036,6 +1053,8 @@ export const ControlSidebar: React.FC = () => {
                   data-testid={`quick-skin-${tone}`}
                   onClick={() => updateSubject({ skinTone: tone })}
                   title={`Skin Tone: ${p.label}`}
+                  aria-label={`Skin Tone: ${p.label}`}
+                  aria-pressed={active}
                   className={`h-5 w-5 rounded-full border transition ${
                     active
                       ? 'scale-110 border-amber-300 ring-2 ring-amber-400/40'

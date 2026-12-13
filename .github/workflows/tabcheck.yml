@@ -1,0 +1,52 @@
+name: Keyboard Accessibility Audit (tabcheck)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  tabcheck:
+    name: tabcheck Keyboard & Focus Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies and build
+        run: npm ci && npm run build
+
+      - name: Start Vite preview server
+        run: |
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/vite-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/photobooth/ > /dev/null; then
+              echo "Preview server ready after ${i}s."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Vite preview server did not become ready within 30s."
+          cat /tmp/vite-preview.log || true
+          exit 1
+
+      - name: Run tabcheck keyboard accessibility audit
+        uses: S-abk/tabcheck@v0.1.1
+        with:
+          url: http://127.0.0.1:4173/photobooth/
+          fail-on: warning
+          max-steps: '100'
+          comment-on-pr: 'true'
+          upload-artifact: 'true'
